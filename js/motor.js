@@ -96,7 +96,7 @@
 
     let partida = almacen.leer(CLAVE_PARTIDA);
     if (!partida || partida.version !== VERSION) partida = null;
-    const ajustes = Object.assign({ volumen: 0.8 }, almacen.leer(CLAVE_AJUSTES) || {});
+    const ajustes = Object.assign({ volumen: 0.8, marcadores: true }, almacen.leer(CLAVE_AJUSTES) || {});
 
     function guardar() { if (partida && !finalMostrado) almacen.escribir(CLAVE_PARTIDA, partida); }
     function finalesConseguidos() { return almacen.leer(CLAVE_FINALES) || []; }
@@ -506,6 +506,10 @@
         UI.velo = crear('div', 'hw-velo', UI.escenario);
         crear('div', 'hw-vineta', UI.escenario);
         UI.zonas = crear('div', '', UI.escenario);
+        if (ajustes.marcadores === false) b.classList.add('hw-sin-marcas');
+        // En un móvil en vertical la imagen se recorta demasiado: se pide girarlo
+        crear('div', '', b, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M3 9a9 9 0 0 1 3-5M21 15a9 9 0 0 1-3 5"/><path d="M6 4H3.5V1.5M18 20h2.5v2.5"/></svg>' +
+            '<p>Gira el móvil</p><span>Horror Way se juega en horizontal</span>').id = 'hw-girar';
 
         UI.linterna = crear('div', '', b); UI.linterna.id = 'hw-linterna';
         UI.sombras = crear('div', '', b); UI.sombras.id = 'hw-sombras';
@@ -535,6 +539,7 @@
 
         UI.menu = crear('div', '', b,
             '<label>Volumen<input type="range" min="0" max="1" step="0.05"></label>' +
+            '<label class="hw-casilla"><input type="checkbox" data-ajuste="marcadores"> Mostrar siempre los marcadores</label>' +
             '<button data-accion="titulo">Guardar y salir al título</button>' +
             '<p>Clic o Espacio: avanzar el texto · E: examinar · I: mochila · Esc: cerrar.<br>' +
             'La partida se guarda sola en cada sala.</p>');
@@ -845,7 +850,8 @@
     function abrirMenu() {
         UI.mochila.classList.remove('hw-visible');
         UI.menu.classList.toggle('hw-visible');
-        UI.menu.querySelector('input').value = ajustes.volumen;
+        UI.menu.querySelector('input[type=range]').value = ajustes.volumen;
+        UI.menu.querySelector('[data-ajuste=marcadores]').checked = ajustes.marcadores !== false;
     }
     function cerrarPaneles() { UI.mochila.classList.remove('hw-visible'); UI.menu.classList.remove('hw-visible'); }
 
@@ -869,19 +875,53 @@
        ================================================================= */
     function claveZona(z) { return escenaActual.id + ':' + vistaActual.id + ':' + z.id; }
 
+    /* Iconos de los marcadores. tipo de zona → icono y verbo del rótulo:
+         puerta (entrar), camino (avanzar), subir, bajar, examinar, objeto (recoger).
+       Si la zona está cerrada se muestra un candado. */
+    const ICONOS_ZONA = {
+        puerta:   '<path d="M6.5 21V4.5A1.5 1.5 0 0 1 8 3h8a1.5 1.5 0 0 1 1.5 1.5V21"/><path d="M4 21h16"/><circle cx="14.6" cy="12.6" r="1" fill="currentColor" stroke="none"/>',
+        camino:   '<path d="M6 13l6-6 6 6"/><path d="M6 19l6-6 6 6"/>',
+        subir:    '<path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M14 4h6v6"/>',
+        bajar:    '<path d="M4 8h4v4h4v4h4v4h4"/><path d="M20 14v6h-6"/>',
+        examinar: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>',
+        objeto:   '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/>',
+        candado:  '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/><path d="M12 15v2"/>'
+    };
+    const VERBOS_ZONA = { puerta: 'Entrar', camino: 'Avanzar', subir: 'Subir', bajar: 'Bajar', examinar: 'Examinar', objeto: 'Recoger' };
+    const iconoZona = (tipo, clase) => '<svg class="' + clase + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONOS_ZONA[tipo] || ICONOS_ZONA.examinar) + '</svg>';
+    const tipoZona = (z) => z.tipo || (z.brillo ? 'objeto' : 'examinar');
+
     function pintarZonas() {
         UI.zonas.innerHTML = '';
         (vistaActual.zonas || []).forEach((z) => {
             const el = crear('div', 'hw-zona', UI.zonas);
             el.style.left = z.x + '%'; el.style.top = z.y + '%';
             el.style.width = z.w + '%'; el.style.height = z.h + '%';
-            if (z.forma === 'elipse') el.style.borderRadius = '50%';
+            if (z.forma) el.classList.add('hw-forma-' + z.forma);
+            // Punto donde va el marcador, en % de la zona (por defecto, el centro)
+            const mx = z.marca && z.marca.x != null ? z.marca.x : 50;
+            const my = z.marca && z.marca.y != null ? z.marca.y : 50;
+            el.style.setProperty('--mx', mx + '%');
+            el.style.setProperty('--my', my + '%');
+            const tipo = tipoZona(z);
+            el.dataset.tipo = tipo;
             if (z.brillo) crear('div', 'hw-destello', el);
             if (z.flecha) crear('div', 'hw-flecha', el, '→');
+            if (!z.brillo && !z.flecha && z.marcador !== false) {
+                crear('div', 'hw-marca', el, iconoZona(tipo, 'hw-icono-tipo') + iconoZona('candado', 'hw-icono-candado'));
+            }
+            const rotulo = crear('div', 'hw-rotulo', el, '<b></b><span></span>');
+            rotulo.querySelector('b').textContent = z.nombre || '';
+            // Si el marcador queda muy arriba, el rótulo va debajo
+            if (z.y + (z.h * my) / 100 < 24) rotulo.classList.add('hw-abajo');
+            // Cerca de los bordes, el rótulo se abre hacia dentro
+            const ax = z.x + (z.w * mx) / 100;
+            if (ax > 82) rotulo.classList.add('hw-der');
+            else if (ax < 18) rotulo.classList.add('hw-izq');
             el._zona = z;
             z._el = el;
-            el.addEventListener('mouseenter', () => { UI.cursor.classList.add('hw-sobre'); mostrarEtiqueta(z.nombre); });
-            el.addEventListener('mouseleave', () => { UI.cursor.classList.remove('hw-sobre'); ocultarEtiqueta(); });
+            el.addEventListener('mouseenter', () => UI.cursor.classList.add('hw-sobre'));
+            el.addEventListener('mouseleave', () => UI.cursor.classList.remove('hw-sobre'));
             el.addEventListener('click', (e) => { e.stopPropagation(); pulsarZona(z); });
         });
         refrescarZonas();
@@ -892,8 +932,12 @@
         (vistaActual.zonas || []).forEach((z) => {
             if (!z._el) return;
             const visible = typeof z.si === 'function' ? !!z.si(J) : true;
+            const cerrada = typeof z.cerrada === 'function' ? !!z.cerrada(J) : !!z.cerrada;
             z._el.classList.toggle('hw-oculta', !visible);
             z._el.classList.toggle('hw-nueva', !partida.examinado[claveZona(z)]);
+            z._el.classList.toggle('hw-cerrada', cerrada);
+            const pista = z._el.querySelector('.hw-rotulo span');
+            if (pista) pista.textContent = cerrada ? (z.textoCerrada || 'Cerrada') : ((typeof z.pista === 'function' ? z.pista(J) : z.pista) || VERBOS_ZONA[tipoZona(z)] || 'Examinar');
         });
     }
 
@@ -908,7 +952,8 @@
         if (ocupado) return;
         const els = UI.zonas.querySelectorAll('.hw-zona:not(.hw-oculta)');
         els.forEach((el) => el.classList.add('hw-revelada'));
-        setTimeout(() => els.forEach((el) => el.classList.remove('hw-revelada')), 2600);
+        clearTimeout(revelarZonas.t);
+        revelarZonas.t = setTimeout(() => els.forEach((el) => el.classList.remove('hw-revelada')), 3500);
     }
 
     async function pulsarZona(z) {
@@ -1312,7 +1357,12 @@
             const p = e.target.closest('.hw-pestana');
             if (p) { pestana = p.dataset.p; pintarMochila(); }
         });
-        UI.menu.querySelector('input').addEventListener('input', (e) => Sonido.volumenGeneral(parseFloat(e.target.value)));
+        UI.menu.querySelector('input[type=range]').addEventListener('input', (e) => Sonido.volumenGeneral(parseFloat(e.target.value)));
+        UI.menu.querySelector('[data-ajuste=marcadores]').addEventListener('change', (e) => {
+            ajustes.marcadores = e.target.checked;
+            almacen.escribir(CLAVE_AJUSTES, ajustes);
+            document.body.classList.toggle('hw-sin-marcas', !ajustes.marcadores);
+        });
         UI.menu.querySelector('[data-accion="titulo"]').addEventListener('click', () => {
             Corazon.guardar(); guardar();
             UI.negro.style.opacity = '1';

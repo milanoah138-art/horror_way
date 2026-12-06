@@ -188,3 +188,19 @@ Otros problemas:
   paréntesis, j.murmullo('...') el murmullo y j.voz('...') la voz de Elia.
 · Textos de objetos, notas y finales: js/datos.js.
 · Colores, tamaños y tipos de letra: css/horrorway.css.
+
+
+6. PUBLICARLO EN GITHUB PAGES
+-----------------------------
+
+· index.html solo lleva a HorrorWay.html: es la página que GitHub Pages
+  abre por defecto. Sin ella, el enlace de Pages da error 404.
+· No uses Git LFS para las imágenes ni el audio: GitHub Pages no sirve
+  esos archivos y el juego se quedaría sin sonido o sin fondos. Con los
+  tamaños actuales (todo pesa unos 26 MB) no hace falta.
+· GitHub no acepta archivos de más de 100 MB. Si añades música nueva,
+  pásala a mp3 de 128 kbps y recórtala a unos minutos (se repite sola).
+· En internet las mayúsculas cuentan: «Cocina.jpg» y «cocina.jpg» son
+  archivos distintos. Los nombres tienen que coincidir con los del código.
+· .gitignore evita que se suba la carpeta .vs de Visual Studio.
+· En el móvil se juega en horizontal.

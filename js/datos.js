@@ -44,12 +44,12 @@
         llave_cocina: {
             nombre: 'Llave antigua',
             icono: ICONO.llave, color: '#c9a46a',
-            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». Estaba en el cajón del escritorio de la primera habitación.'
+            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». Estaba bajo la almohada, en la primera habitación.'
         },
         muneca: {
-            nombre: 'Muñeca de madera',
+            nombre: 'Figurita de madera',
             icono: ICONO.muneca, color: '#d8b899',
-            descripcion: 'Una pequeña marioneta de madera, del tamaño de una mano. Es lo único de la habitación que no tenía polvo.'
+            descripcion: 'Una bailarina de madera, diminuta, con los brazos levantados. La tenía la muñeca de la habitación de la niña en el puño.'
         },
         puppet: {
             nombre: 'Puppet',
