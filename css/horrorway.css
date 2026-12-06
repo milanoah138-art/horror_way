@@ -1516,3 +1516,78 @@ body.hw-editor .hw-zona.hw-oculta { display: block; opacity: 0.45; outline-color
 @media (orientation: portrait) and (pointer: coarse) {
     #hw-girar { display: flex; }
 }
+
+/* "Continuar partida" con la última sala debajo */
+.hw-boton-portada .hw-ultima-sala {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.62em;
+    font-weight: normal;
+    letter-spacing: 2px;
+    color: #d9a3a3;
+    text-shadow: none;
+}
+
+/* ---------------------------------------------------------------------
+   MÓVIL EN HORIZONTAL (pantallas bajas): todo más compacto
+   --------------------------------------------------------------------- */
+@media (max-height: 540px) and (orientation: landscape) {
+    #hw-hud { top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); }
+    #hw-corazon { gap: 6px; padding: 4px 10px 4px 8px; font-size: 0.8rem; letter-spacing: 0.5px; }
+    #hw-corazon svg { width: 15px; height: 15px; }
+
+    #hw-botones { top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); gap: 6px; }
+    .hw-boton-icono { width: 36px; height: 36px; border-width: 1px; }
+    .hw-boton-icono svg { width: 19px; height: 19px; }
+
+    #hw-volver {
+        top: auto;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        left: max(10px, env(safe-area-inset-left));
+        padding: 5px 12px;
+        font-size: 0.85rem;
+        border-width: 1px;
+    }
+
+    #hw-titulo-sala { top: 6%; font-size: 1.5rem; }
+
+    #hw-dialogo {
+        bottom: max(6px, env(safe-area-inset-bottom));
+        width: min(760px, 78vw);
+        min-height: 0;
+        padding: 10px 18px 12px;
+    }
+    #hw-dialogo .hw-texto { font-size: 0.98rem; line-height: 1.45; min-height: 0; }
+    #hw-dialogo .hw-nombre { top: -11px; left: 14px; padding: 1px 10px; font-size: 0.68rem; letter-spacing: 2px; }
+
+    #hw-opciones { gap: 8px; padding-bottom: 60px; }
+    .hw-opcion { min-width: min(380px, 70vw); padding: 8px 18px; font-size: 0.95rem; }
+
+    .hw-papel { max-height: 90vh; padding: 20px 26px 26px; font-size: 0.95rem; line-height: 1.5; }
+
+    #hw-mochila { top: 52px; max-height: calc(100vh - 60px); }
+    #hw-menu { top: 52px; max-height: calc(100vh - 60px); overflow: auto; gap: 8px; padding: 12px; }
+
+    .hw-marca { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+    .hw-marca svg { width: 16px; height: 16px; }
+    .hw-rotulo { padding: 4px 10px 5px; transform: translate(-50%, calc(-100% - 20px)); }
+    .hw-rotulo.hw-abajo { transform: translate(-50%, 20px); }
+    .hw-rotulo.hw-der { transform: translate(calc(-100% + 20px), calc(-100% - 20px)); }
+    .hw-rotulo.hw-der.hw-abajo { transform: translate(calc(-100% + 20px), 20px); }
+    .hw-rotulo.hw-izq { transform: translate(-20px, calc(-100% - 20px)); }
+    .hw-rotulo.hw-izq.hw-abajo { transform: translate(-20px, 20px); }
+    .hw-rotulo b { font-size: 0.85rem; }
+    .hw-rotulo span { font-size: 0.58rem; letter-spacing: 2px; }
+
+    .hw-titulo-juego { top: 7%; padding: 6px 14px; font-size: 2.6rem; letter-spacing: 5px; border-bottom-width: 2px; }
+    .hw-menu-portada { top: 42%; gap: 10px; }
+    .hw-boton-portada { min-width: min(340px, 56vw); padding: 9px 24px; font-size: 1.05rem; letter-spacing: 2px; border-width: 2px; }
+    .hw-finales-portada { font-size: 0.75rem; }
+
+    #hw-inicio .hw-cargando { font-size: 1.4rem; }
+
+    #hw-final { gap: 8px; padding: 14px; }
+    #hw-final h1 { font-size: 2.6rem; }
+    #hw-final .hw-final-texto { font-size: 0.95rem; line-height: 1.4; }
+    #hw-final .hw-boton-portada { margin-top: 6px !important; }
+}

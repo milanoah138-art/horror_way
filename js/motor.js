@@ -57,22 +57,35 @@
     /* =================================================================
        GUARDADO (localStorage, con copia en window.name por si falla)
        ================================================================= */
+    // La partida se guarda en el navegador de cada jugador (localStorage).
+    // Solo si el navegador no lo permite (algunos, al abrir el archivo con
+    // doble clic) se usa window.name, que dura mientras la pestaña esté abierta.
+    const HAY_LOCALSTORAGE = (() => {
+        try { localStorage.setItem('__hw', '1'); localStorage.removeItem('__hw'); return true; } catch (e) { return false; }
+    })();
     const almacen = {
         _nombre() { try { return JSON.parse(window.name || '{}') || {}; } catch (e) { return {}; } },
         leer(clave) {
-            try { const v = localStorage.getItem(clave); if (v != null) return JSON.parse(v); } catch (e) { /* sin localStorage */ }
+            if (HAY_LOCALSTORAGE) {
+                try { const v = localStorage.getItem(clave); return v != null ? JSON.parse(v) : null; } catch (e) { return null; }
+            }
             const n = this._nombre();
             return n[clave] !== undefined ? n[clave] : null;
         },
         escribir(clave, valor) {
-            try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* sin localStorage */ }
+            if (HAY_LOCALSTORAGE) { try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* lleno */ } return; }
             try { const n = this._nombre(); n[clave] = valor; window.name = JSON.stringify(n); } catch (e) { /* nada */ }
         },
         borrar(clave) {
-            try { localStorage.removeItem(clave); } catch (e) { /* nada */ }
-            try { const n = this._nombre(); delete n[clave]; window.name = JSON.stringify(n); } catch (e) { /* nada */ }
+            if (HAY_LOCALSTORAGE) { try { localStorage.removeItem(clave); } catch (e) { /* nada */ } }
+            try { const n = this._nombre(); delete n[clave]; window.name = Object.keys(n).length ? JSON.stringify(n) : ''; } catch (e) { /* nada */ }
         }
     };
+    // Si quedaba una copia vieja en window.name y ya hay localStorage, se limpia
+    if (HAY_LOCALSTORAGE && /horrorWay_/.test(window.name || '')) { try { window.name = ''; } catch (e) { /* nada */ } }
+
+    // Una partida cuenta como "empezada" cuando el jugador ya ha estado en alguna sala
+    function partidaEmpezada(p) { return !!(p && p.visitas && Object.keys(p.visitas).length > 0); }
 
     function partidaNueva() {
         return {
@@ -96,7 +109,42 @@
 
     let partida = almacen.leer(CLAVE_PARTIDA);
     if (!partida || partida.version !== VERSION) partida = null;
-    const ajustes = Object.assign({ volumen: 0.8, marcadores: true }, almacen.leer(CLAVE_AJUSTES) || {});
+    const ES_TACTIL = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    // En móviles y tabletas el juego se pone a pantalla completa al tocar la pantalla
+    const ajustes = Object.assign({ volumen: 0.8, marcadores: true, pantallaCompleta: ES_TACTIL }, almacen.leer(CLAVE_AJUSTES) || {});
+
+    /* ---------- Pantalla completa ----------
+       Cada sala es una página distinta y el navegador sale de la pantalla
+       completa al cambiar de página, así que se vuelve a pedir con el primer
+       toque de cada sala. Si el jugador sale a propósito (botón atrás, Esc),
+       no se insiste hasta que la vuelva a activar en el menú.
+       En iPhone no existe: allí hay que añadir el juego a la pantalla de inicio. */
+    let cambiandoDePagina = false;
+    window.addEventListener('pagehide', () => { cambiandoDePagina = true; });
+    function pedirPantallaCompleta() {
+        const raiz = document.documentElement;
+        if (document.fullscreenElement || !raiz.requestFullscreen) return;
+        raiz.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+            try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* nada */ }
+        }).catch(() => { /* el navegador no lo permite */ });
+    }
+    function intentarPantallaCompleta() {
+        if (!ajustes.pantallaCompleta || document.fullscreenElement) return;
+        try { if (sessionStorage.getItem('hw_sin_pantalla_completa')) return; } catch (e) { /* nada */ }
+        pedirPantallaCompleta();
+    }
+    document.addEventListener('pointerdown', intentarPantallaCompleta, true);
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && !cambiandoDePagina) {
+            try { sessionStorage.setItem('hw_sin_pantalla_completa', '1'); } catch (e) { /* nada */ }
+        }
+    });
+
+    // Para poder instalar el juego como aplicación (Añadir a pantalla de inicio)
+    if (!document.querySelector('link[rel=manifest]')) {
+        const m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.json';
+        document.head.appendChild(m);
+    }
 
     function guardar() { if (partida && !finalMostrado) almacen.escribir(CLAVE_PARTIDA, partida); }
     function finalesConseguidos() { return almacen.leer(CLAVE_FINALES) || []; }
@@ -540,8 +588,11 @@
         UI.menu = crear('div', '', b,
             '<label>Volumen<input type="range" min="0" max="1" step="0.05"></label>' +
             '<label class="hw-casilla"><input type="checkbox" data-ajuste="marcadores"> Mostrar siempre los marcadores</label>' +
+            '<label class="hw-casilla"><input type="checkbox" data-ajuste="pantallaCompleta"> Pantalla completa</label>' +
             '<button data-accion="titulo">Guardar y salir al título</button>' +
-            '<p>Clic o Espacio: avanzar el texto · E: examinar · I: mochila · Esc: cerrar.<br>' +
+            '<p>' + (ES_TACTIL
+                ? 'Toca la pantalla para avanzar el texto. El ojo muestra los lugares que se pueden examinar.<br>'
+                : 'Clic o Espacio: avanzar el texto · E: examinar · I: mochila · Esc: cerrar.<br>') +
             'La partida se guarda sola en cada sala.</p>');
         UI.menu.id = 'hw-menu';
 
@@ -852,6 +903,7 @@
         UI.menu.classList.toggle('hw-visible');
         UI.menu.querySelector('input[type=range]').value = ajustes.volumen;
         UI.menu.querySelector('[data-ajuste=marcadores]').checked = ajustes.marcadores !== false;
+        UI.menu.querySelector('[data-ajuste=pantallaCompleta]').checked = !!ajustes.pantallaCompleta;
     }
     function cerrarPaneles() { UI.mochila.classList.remove('hw-visible'); UI.menu.classList.remove('hw-visible'); }
 
@@ -1190,6 +1242,7 @@
         await esperar(300);
         UI.negro.style.opacity = '1';
         await esperar(1250);
+        cambiandoDePagina = true;
         location.href = destino;
         return nunca();
     }
@@ -1316,7 +1369,7 @@
         btn.style.marginTop = '18px';
         btn.addEventListener('click', () => {
             UI.negro.style.opacity = '1';
-            setTimeout(() => { location.href = PORTADA; }, 1200);
+            setTimeout(() => { cambiandoDePagina = true; location.href = PORTADA; }, 1200);
         });
         UI.final.classList.add('hw-visible');
         void UI.final.offsetWidth;
@@ -1363,11 +1416,18 @@
             almacen.escribir(CLAVE_AJUSTES, ajustes);
             document.body.classList.toggle('hw-sin-marcas', !ajustes.marcadores);
         });
+        UI.menu.querySelector('[data-ajuste=pantallaCompleta]').addEventListener('change', (e) => {
+            ajustes.pantallaCompleta = e.target.checked;
+            almacen.escribir(CLAVE_AJUSTES, ajustes);
+            try { sessionStorage.removeItem('hw_sin_pantalla_completa'); } catch (err) { /* nada */ }
+            if (ajustes.pantallaCompleta) pedirPantallaCompleta();
+            else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        });
         UI.menu.querySelector('[data-accion="titulo"]').addEventListener('click', () => {
             Corazon.guardar(); guardar();
             UI.negro.style.opacity = '1';
             Musica.parar(1000);
-            setTimeout(() => { location.href = PORTADA; }, 1100);
+            setTimeout(() => { cambiandoDePagina = true; location.href = PORTADA; }, 1100);
         });
 
         document.addEventListener('keydown', (e) => {
@@ -1474,8 +1534,13 @@
     }
 
     async function iniciarEscena(cfg) {
-        if (!partida) { partida = partidaNueva(); }
+        if (!partida) {
+            // Sin partida guardada (alguien abre el enlace de una sala): se empieza por la portada
+            if (!MODO_EDITOR) { location.replace(PORTADA); return; }
+            partida = partidaNueva();
+        }
         partida.pagina = cfg.archivo || paginaActual();
+        partida.sala = cfg.titulo || (cfg.vistas && cfg.vistaInicial && cfg.vistas[cfg.vistaInicial] && cfg.vistas[cfg.vistaInicial].titulo) || partida.sala || '';
         guardar();
         escenaActual = normalizar(cfg);
         document.title = 'Horror Way · ' + (cfg.titulo || cfg.vistas[cfg.vistaInicial].titulo || '');
@@ -1505,7 +1570,7 @@
 
         const inicio = crear('div', '', document.body,
             '<div class="hw-cargando">Cargando misterio...</div>' +
-            '<div class="hw-pista">(Haz clic para iniciar el viaje)<small>Se recomienda jugar con auriculares y con la luz apagada.</small></div>');
+            '<div class="hw-pista">(' + (ES_TACTIL ? 'Toca la pantalla' : 'Haz clic') + ' para iniciar el viaje)<small>Se recomienda jugar con auriculares y con la luz apagada.</small></div>');
         inicio.id = 'hw-inicio';
         const fondoListo = cargarFondo(cfg.fondoTitulo);
         await esperar(1200);
@@ -1524,7 +1589,11 @@
         const menu = crear('div', 'hw-menu-portada', portada);
         const btnNueva = crear('button', 'hw-boton-portada', menu, 'Entrar en la oscuridad');
         let btnSeguir = null;
-        if (partida) btnSeguir = crear('button', 'hw-boton-portada hw-secundario', menu, 'Continuar partida');
+        const empezada = partidaEmpezada(partida);
+        if (empezada) {
+            btnSeguir = crear('button', 'hw-boton-portada hw-secundario', menu, 'Continuar partida');
+            if (partida.sala) crear('small', 'hw-ultima-sala', btnSeguir).textContent = partida.sala;
+        }
         const fin = finalesConseguidos();
         const total = Object.keys(D.FINALES).length;
         if (fin.length) crear('div', 'hw-finales-portada', menu).textContent = 'Finales descubiertos: ' + fin.length + ' / ' + total +
@@ -1537,7 +1606,7 @@
             let confirmar = false;
             btnNueva.addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (partida && !confirmar) {
+                if (empezada && !confirmar) {
                     confirmar = true;
                     btnNueva.textContent = '¿Empezar de cero? Se borrará tu partida';
                     setTimeout(() => { confirmar = false; btnNueva.textContent = 'Entrar en la oscuridad'; }, 4000);

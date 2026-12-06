@@ -204,3 +204,22 @@ Otros problemas:
   archivos distintos. Los nombres tienen que coincidir con los del código.
 · .gitignore evita que se suba la carpeta .vs de Visual Studio.
 · En el móvil se juega en horizontal.
+
+
+7. MÓVIL, PANTALLA COMPLETA Y «CONTINUAR PARTIDA»
+-------------------------------------------------
+
+· En un móvil en horizontal todo se ve más compacto (diálogo, botones,
+  corazón, portada) para que se vea la imagen.
+· En móviles y tabletas el juego se pone a pantalla completa con el
+  primer toque de cada sala (el navegador la quita al cambiar de página).
+  Se puede desactivar en el menú (☰) → «Pantalla completa».
+· Para jugar siempre a pantalla completa, como una app: en Chrome (Android),
+  menú ⋮ → «Añadir a pantalla de inicio» o «Instalar aplicación». En
+  iPhone: Safari → Compartir → «Añadir a pantalla de inicio».
+· La partida se guarda en el navegador de cada persona: nadie ve la
+  partida de otro.
+· «Continuar partida» solo aparece si ese jugador ya ha llegado a alguna
+  sala, y muestra la última sala en la que estuvo.
+· Si alguien abre directamente el enlace de una sala sin haber empezado,
+  va a la portada para empezar desde el principio.
