@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · El ático</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 9 · EL ÁTICO  (caja de música "Para Elia" + Página 4 +
+       llave del jardín). Música: Puppet_MusicBox.mp3 continua y fuerte.
+       ================================================================= */
+    async function comprobarListo(j) {
+        if (j.flag('caja_vista') && j.flag('pagina4') && !j.flag('listo_jardin')) {
+            j.marcar('listo_jardin');
+            await j.decir('Tengo las llaves que necesito. Solo queda una cosa: el jardín.');
+        }
+    }
+
+    HW.escena({
+        id: 'atico',
+        titulo: 'El ático',
+        fondo: 'images/Atico.jpg',
+        oscuridad: 0.3,
+        musica: 'audio/Puppet_MusicBox.mp3',
+        musicaAlternativa: 'cajaMusica',
+        volumenMusica: 0.45,
+        colorLuz: '255, 150, 60',
+        volver: { destino: 'PasilloArriba.html', texto: 'Bajar' },
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                j.base(88);
+                await j.decir('El ático es un nido de sombras y trastos viejos. El aire está cargado de polvo y de recuerdos olvidados.');
+                await j.decir('Y esa música... Viene de alguno de esos baúles.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'baulIzquierdo', nombre: 'Baúl de la izquierda', tipo: 'examinar', pista: 'Abrir',
+                x: 20, y: 53, w: 23, h: 20,
+                async accion(j) {
+                    if (j.flag('caja_vista')) {
+                        await j.decir('El baúl está vacío. Solo queda el olor a flores secas.');
+                        return;
+                    }
+                    j.sonido('aticoInteraccion');
+                    await j.accion('(Levanto la tapa del primer baúl. Dentro hay una caja de música, abierta. La melodía sale de ella.)');
+                    await j.mostrar('etiqueta');
+                    await j.decir('«Para Elia».');
+                    await j.decir('No tiene cuerda... y aun así suena.');
+                    await j.decir('En el centro hay un hueco vacío, con la forma de una figura pequeña. Como si faltara algo.');
+                    j.marcar('hueco_visto');
+                    if (j.tiene('muneca')) {
+                        await j.decir('Un momento... La figurita que tenía la muñeca en la mano.');
+                        await j.accion('(La saco de la mochila. Es del tamaño exacto del hueco.)');
+                        j.quitar('muneca');
+                        j.dar('puppet');
+                        await j.decir('«Cuando la abrí, no estaba Puppet»... Es ella. La figurita es Puppet.');
+                        await j.decir('No la pondré todavía. Algo me dice que tiene que ser en el momento adecuado.');
+                    } else {
+                        await j.decir('«Cuando la abrí, no estaba Puppet»... ¿Puppet era la figura de la caja?');
+                        if (j.flag('muneca_vista')) await j.decir('La muñeca de la otra habitación tenía el puño cerrado... ¿Y si escondía algo?');
+                    }
+                    j.dar('caja_musica');
+                    j.marcar('caja_vista');
+                    await comprobarListo(j);
+                }
+            },
+            {
+                id: 'baulDerecho', nombre: 'Baúl de la derecha', tipo: 'examinar', pista: 'Abrir',
+                x: 67, y: 57, w: 23, h: 19,
+                async accion(j) {
+                    if (j.flag('pagina4')) {
+                        await j.decir('Solo queda una manta apolillada.');
+                        return;
+                    }
+                    j.sonido('aticoInteraccion');
+                    await j.accion('(Abro el segundo baúl. Bajo una manta apolillada hay una hoja... y una llave.)');
+                    await j.leerNota('pagina4');
+                    j.marcar('pagina4');
+                    j.dar('llave_jardin');
+                    await j.decir('Elia... «Elia fue la primera». ¿Es el nombre de la caja?');
+                    await j.decir('¿La niña del diario se llamaba Elia?');
+                    await j.decir('Esto... esto es más que una simple casa abandonada.');
+                    await comprobarListo(j);
+                }
+            },
+            {
+                id: 'ventana', nombre: 'Ventana', tipo: 'examinar',
+                x: 57, y: 17, w: 12, h: 31,
+                async accion(j) {
+                    if (j.flag('cara_ventana')) {
+                        await j.decir('Solo telarañas y la negrura del bosque. Nada más.');
+                        await j.murmullo('Nada más.');
+                        return;
+                    }
+                    j.marcar('cara_ventana');
+                    await j.decir('Las ventanas están cubiertas de telarañas. Apenas se ve el exterior...');
+                    j.ocultar();
+                    j.corazon(120, 5000);
+                    await j.sombra('rostro', { x: 63, y: 33 });
+                    await j.decir('¡...!');
+                    await j.decir('Me pareció ver una cara pequeña al otro lado del cristal. No. Es mi reflejo. Tiene que serlo.');
+                }
+            }
+            // Para bajar se usa el botón "Bajar"
+        ]
+    });
+    </script>
+</body>
+</html>

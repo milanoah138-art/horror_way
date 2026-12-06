@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · La primera habitación</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 4 · LA PRIMERA HABITACIÓN  (llave de la cocina + temblor)
+       Imagen: una cama deshecha junto a una ventana grande (el cuarto de los padres).
+       ================================================================= */
+    HW.escena({
+        id: 'habitacion1',
+        titulo: 'La primera habitación',
+        fondo: 'images/Habitacion1.jpg',
+        oscuridad: 0.3,
+        musica: 'audio/BackgroundMusic.mp3',
+        colorLuz: '255, 120, 60',
+        volver: { destino: 'PasilloArriba.html', texto: 'Volver al pasillo' },
+
+        async alEntrar(j) {
+            j.sonido('puertaHabitacion1', { volumen: 0.7 });
+            if (j.primeraVisita) {
+                await j.decir('Esta habitación está helada. Huele a cerrado... y a algo más. Algo metálico y viejo.');
+                await j.decir('Una cama deshecha junto a la ventana. Como si alguien se hubiera levantado de golpe en mitad de la noche.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'cama', nombre: 'Cama', tipo: 'examinar',
+                x: 12, y: 74, w: 48, h: 20, marca: { x: 50, y: 35 },
+                async accion(j) {
+                    if (j.flag('llave_cocina_tomada')) {
+                        await j.decir('Las sábanas están revueltas. En el colchón todavía se marca la forma de un cuerpo.');
+                        j.corazon(j.ritmo + 8);
+                        await j.decir('Y están... tibias.');
+                        return;
+                    }
+                    await j.accion('(Me acerco a la cama. Bajo la almohada asoma algo metálico.)');
+                    j.marcar('llave_cocina_tomada');
+                    j.dar('llave_cocina');
+                    await j.decir('¡Ahí está, una llave! Parece antigua... quizá sea de la cocina. Espera...');
+                    // TEMBLOR: la pantalla tiembla, sonido grave, ritmo cardíaco a Amarillo
+                    j.corazon(108, 5000);
+                    await j.efecto('temblor');
+                    j.marcar('temblor');
+                    await j.decir('...¿Qué fue eso? ¿Un temblor? No... no se sintió natural.');
+                    await j.decir('Es solo la vieja estructura. Respira... se acabó.');
+                    // El ritmo cardíaco vuelve solo, poco a poco, a Verde
+                }
+            },
+            {
+                id: 'ventana', nombre: 'Ventana', tipo: 'examinar',
+                x: 50, y: 15, w: 32, h: 51,
+                async accion(j) {
+                    await j.decir('La luz de la luna apenas atraviesa la niebla. Fuera solo hay bosque...');
+                    await j.decir('...y, entre los árboles, unas formas pálidas y torcidas. ¿Lápidas?');
+                    j.marcar('vio_lapidas');
+                }
+            }
+            // Para salir se usa el botón "Volver al pasillo" (en la imagen no se ve la puerta)
+        ]
+    });
+    </script>
+</body>
+</html>

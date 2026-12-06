@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       PORTADA E INTRODUCCIÓN
+       Guion: Escena 0 · El camino (música: InicioHorrorWay.mp3)
+       ================================================================= */
+    HW.portada({
+        fondoTitulo: 'images/Cabana2.jpg',
+        musica: 'audio/InicioHorrorWay.mp3',
+        destino: 'cabana-interior.html',
+        intro: [
+            {
+                fondo: 'images/Bosque2.jpg',
+                textos: [
+                    'Otra noche, otro lugar abandonado. Siempre me ha atraído lo que otros ignoran o temen: los sitios que la gente deja atrás, con todos sus secretos.',
+                    'Esa adrenalina... es la única forma en que me siento realmente vivo.'
+                ]
+            },
+            {
+                fondo: 'images/Bosque.jpg',
+                textos: [
+                    'El camino casi ha desaparecido bajo la niebla. Apenas veo dónde piso.',
+                    'Mejor así: aquí nadie vendrá a buscarme.'
+                ]
+            },
+            {
+                fondo: 'images/Cabana.jpg',
+                volumen: 0.5,   // "Aumenta el volumen de la música"
+                textos: [
+                    'Esta cabaña... dicen que la abandonaron a finales de los 80, después de «lo que pasó». Leyendas estúpidas, probablemente.',
+                    'Pero se siente... pesada. El aire aquí es diferente.'
+                ]
+            }
+        ]
+    });
+    </script>
+</body>
+</html>

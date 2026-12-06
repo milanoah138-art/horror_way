@@ -1,0 +1,1541 @@
+/* =====================================================================
+   HORROR WAY · Motor de novela visual
+   ---------------------------------------------------------------------
+   Este archivo lo comparten todas las páginas. Cada escena (.html) solo
+   describe su fondo, su música, sus zonas y su guion con HW.escena({...}).
+
+   Lo que hace el motor:
+     · Guarda la partida (inventario, hojas, decisiones, ritmo cardíaco).
+     · Caja de diálogo con efecto máquina de escribir y decisiones.
+     · Mochila con objetos y diario de hojas encontradas.
+     · Ritmo cardíaco: Verde (calma), Amarillo (nervioso), Rojo (pánico).
+     · Efectos: temblor, portazo, sombras, linterna, amanecer...
+     · Música y sonidos (si falta un mp3, genera uno sintético).
+     · Zonas clicables pegadas a la imagen en cualquier pantalla.
+     · Modo editor: añade ?editor a la URL para mover las zonas.
+   ===================================================================== */
+(function () {
+    'use strict';
+
+    const D = window.HW_DATOS;
+    if (!D) { console.error('Falta js/datos.js: inclúyelo antes de js/motor.js'); return; }
+
+    const CLAVE_PARTIDA = 'horrorWay_partida';
+    const CLAVE_FINALES = 'horrorWay_finales';
+    const CLAVE_AJUSTES = 'horrorWay_ajustes';
+    const VERSION = 2;
+    const PORTADA = 'HorrorWay.html';
+    const MODO_EDITOR = new URLSearchParams(location.search).has('editor');
+
+    /* =================================================================
+       UTILIDADES
+       ================================================================= */
+    const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+    const nunca = () => new Promise(() => {});
+    const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+    const $ = (sel) => document.querySelector(sel);
+
+    function crear(tag, clase, padre, html) {
+        const el = document.createElement(tag);
+        if (clase) el.className = clase;
+        if (html != null) el.innerHTML = html;
+        if (padre) padre.appendChild(el);
+        return el;
+    }
+
+    function listo(fn) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
+        else fn();
+    }
+
+    function animar(el, frames, opciones) {
+        if (!el.animate) return Promise.resolve();
+        const a = el.animate(frames, Object.assign({ fill: 'forwards' }, opciones));
+        return a.finished.catch(() => {});
+    }
+
+    /* =================================================================
+       GUARDADO (localStorage, con copia en window.name por si falla)
+       ================================================================= */
+    const almacen = {
+        _nombre() { try { return JSON.parse(window.name || '{}') || {}; } catch (e) { return {}; } },
+        leer(clave) {
+            try { const v = localStorage.getItem(clave); if (v != null) return JSON.parse(v); } catch (e) { /* sin localStorage */ }
+            const n = this._nombre();
+            return n[clave] !== undefined ? n[clave] : null;
+        },
+        escribir(clave, valor) {
+            try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* sin localStorage */ }
+            try { const n = this._nombre(); n[clave] = valor; window.name = JSON.stringify(n); } catch (e) { /* nada */ }
+        },
+        borrar(clave) {
+            try { localStorage.removeItem(clave); } catch (e) { /* nada */ }
+            try { const n = this._nombre(); delete n[clave]; window.name = JSON.stringify(n); } catch (e) { /* nada */ }
+        }
+    };
+
+    function partidaNueva() {
+        return {
+            version: VERSION,
+            pagina: 'cabana-interior.html',
+            inventario: ['linterna'],
+            notas: [],
+            flags: {},
+            visitas: {},
+            examinado: {},
+            corazon: 75,
+            corazonBase: 75
+        };
+    }
+
+    let escenaActual = null;
+    let vistaActual = null;
+    let ocupado = false;
+    let finalMostrado = false;
+    let ambiente = null;
+
+    let partida = almacen.leer(CLAVE_PARTIDA);
+    if (!partida || partida.version !== VERSION) partida = null;
+    const ajustes = Object.assign({ volumen: 0.8 }, almacen.leer(CLAVE_AJUSTES) || {});
+
+    function guardar() { if (partida && !finalMostrado) almacen.escribir(CLAVE_PARTIDA, partida); }
+    function finalesConseguidos() { return almacen.leer(CLAVE_FINALES) || []; }
+
+    /* =================================================================
+       SONIDO
+       ================================================================= */
+    const Sonido = (() => {
+        let ctx = null;
+        let master = null;
+        const faltan = new Set();        // archivos que no existen
+        let gesto = false;               // el jugador ya ha hecho clic
+        const pendientes = [];           // cosas que esperan al primer clic
+
+        function contexto() {
+            if (!ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                ctx = new AC();
+                master = ctx.createGain();
+                master.gain.value = ajustes.volumen;
+                master.connect(ctx.destination);
+            }
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            return ctx;
+        }
+
+        function desbloquear() {
+            gesto = true;
+            contexto();
+            while (pendientes.length) { try { pendientes.shift()(); } catch (e) { console.warn(e); } }
+        }
+        ['pointerdown', 'keydown', 'touchstart'].forEach((ev) =>
+            window.addEventListener(ev, desbloquear, { capture: true, passive: true }));
+
+        function alPrimerGesto(fn) { if (gesto) fn(); else pendientes.push(fn); }
+
+        function volumenGeneral(v) {
+            ajustes.volumen = v;
+            almacen.escribir(CLAVE_AJUSTES, ajustes);
+            if (master) master.gain.value = v;
+            Musica.ajustarVolumen();
+        }
+
+        /* ---------- Piezas para sintetizar ---------- */
+        function bufferRuido(seg, tipo) {
+            const c = ctx;
+            const n = Math.max(1, Math.floor(c.sampleRate * seg));
+            const buf = c.createBuffer(1, n, c.sampleRate);
+            const d = buf.getChannelData(0);
+            let ultimo = 0;
+            for (let i = 0; i < n; i++) {
+                const b = Math.random() * 2 - 1;
+                if (tipo === 'marron') { ultimo = (ultimo + 0.02 * b) / 1.02; d[i] = ultimo * 3.5; } else d[i] = b;
+            }
+            return buf;
+        }
+
+        function ruido(seg, tipo) { const s = ctx.createBufferSource(); s.buffer = bufferRuido(seg, tipo); return s; }
+
+        function filtro(tipo, frec, q) {
+            const f = ctx.createBiquadFilter();
+            f.type = tipo; f.frequency.value = frec; if (q) f.Q.value = q;
+            return f;
+        }
+
+        function ganancia(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
+
+        function envolvente(g, t, ataque, pico, caida) {
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0002, pico), t + ataque);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + ataque + caida);
+        }
+
+        function golpeSeco(salida, t, v, frec) {
+            const s = ruido(0.5); const f = filtro('lowpass', frec || 900); const g = ganancia(0);
+            g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+            s.connect(f).connect(g).connect(salida); s.start(t); s.stop(t + 0.5);
+            const o = ctx.createOscillator(); o.type = 'sine';
+            o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.3);
+            const go = ganancia(0); go.gain.setValueAtTime(v * 1.2, t); go.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+            o.connect(go).connect(salida); o.start(t); o.stop(t + 0.45);
+        }
+
+        function nota(salida, t, frec, v, dur) {
+            [[1, 1], [2, 0.28], [3.01, 0.1], [4.2, 0.04]].forEach(([mult, amp]) => {
+                const o = ctx.createOscillator(); o.type = 'sine';
+                o.frequency.value = frec * mult;
+                const g = ganancia(0);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.exponentialRampToValueAtTime(v * amp, t + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (1.2 - mult * 0.12));
+                o.connect(g).connect(salida); o.start(t); o.stop(t + dur * 1.3);
+            });
+        }
+
+        const NOTA = { A3: 220, C4: 261.63, D4: 293.66, E4: 329.63, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33,
+            E5: 659.25, F5: 698.46, 'G#5': 830.61, A5: 880, B5: 987.77, C6: 1046.5, D6: 1174.66 };
+
+        // Nana original para la caja de música (La menor, compás de 3)
+        const NANA = [
+            ['E5', 1], ['A5', 1], ['C6', 1], ['B5', 1], ['A5', 1], ['E5', 1],
+            ['F5', 1], ['A5', 1], ['D6', 1], ['C6', 1], ['B5', 2],
+            ['E5', 1], ['G#5', 1], ['B5', 1], ['D6', 1], ['C6', 1], ['B5', 1],
+            ['A5', 1], ['E5', 1], ['C5', 1], ['A4', 3]
+        ];
+        const BAJOS = ['A3', 'D4', 'E4', 'A3'];
+
+        /* ---------- Sonidos sintéticos ---------- */
+        const SINT = {
+            temblor(salida, v) {
+                const t = ctx.currentTime;
+                const s = ruido(3.2, 'marron'); const f = filtro('lowpass', 140); const g = ganancia(0);
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.3 * v, t + 0.4);
+                g.gain.setValueAtTime(1.3 * v, t + 1.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 3);
+                s.connect(f).connect(g).connect(salida); s.start(t); s.stop(t + 3.2);
+                const o = ctx.createOscillator(); o.frequency.value = 38;
+                const lfo = ctx.createOscillator(); lfo.frequency.value = 7; const lg = ganancia(6);
+                lfo.connect(lg).connect(o.frequency);
+                const go = ganancia(0); envolvente(go, t, 0.5, 0.55 * v, 2.4);
+                o.connect(go).connect(salida); o.start(t); lfo.start(t); o.stop(t + 3.1); lfo.stop(t + 3.1);
+                for (let i = 0; i < 6; i++) golpeSeco(salida, t + 0.3 + Math.random() * 2, 0.12 * v, 2500);
+            },
+            portazo(salida, v) {
+                const t = ctx.currentTime;
+                golpeSeco(salida, t, 1.3 * v, 900);
+                golpeSeco(salida, t + 0.17, 0.35 * v, 600);
+                golpeSeco(salida, t + 0.42, 0.15 * v, 500);
+                golpeSeco(salida, t + 0.75, 0.06 * v, 400);
+            },
+            golpe(salida, v) {
+                const t = ctx.currentTime;
+                [0, 0.15, 0.3, 0.52].forEach((d, i) => golpeSeco(salida, t + d, (i === 3 ? 0.4 : 0.7) * v, 650));
+            },
+            whoosh(salida, v) {
+                const t = ctx.currentTime;
+                const s = ruido(1.7); const f = filtro('bandpass', 250, 1.2); const g = ganancia(0);
+                f.frequency.setValueAtTime(250, t); f.frequency.exponentialRampToValueAtTime(2800, t + 0.7);
+                f.frequency.exponentialRampToValueAtTime(300, t + 1.5);
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.5 * v, t + 0.6);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+                s.connect(f).connect(g).connect(salida); s.start(t); s.stop(t + 1.7);
+            },
+            boom(salida, v) {
+                const t = ctx.currentTime;
+                const o = ctx.createOscillator(); o.type = 'sine';
+                o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(26, t + 1.6);
+                const g = ganancia(0); envolvente(g, t, 0.02, 1.6 * v, 2.2);
+                o.connect(g).connect(salida); o.start(t); o.stop(t + 2.4);
+                const s = ruido(1); const f = filtro('lowpass', 220); const gs = ganancia(0); envolvente(gs, t, 0.01, 0.9 * v, 0.9);
+                s.connect(f).connect(gs).connect(salida); s.start(t); s.stop(t + 1);
+            },
+            susurro(salida, v) {
+                const t = ctx.currentTime;
+                for (let i = 0; i < 9; i++) {
+                    const ini = t + i * 0.2 + Math.random() * 0.08;
+                    const dur = 0.1 + Math.random() * 0.16;
+                    const s = ruido(dur + 0.1);
+                    const f = filtro('bandpass', 1800 + Math.random() * 1800, 4);
+                    const g = ganancia(0); envolvente(g, ini, 0.03, (0.5 + Math.random() * 0.6) * v, dur);
+                    s.connect(f).connect(g).connect(salida); s.start(ini); s.stop(ini + dur + 0.1);
+                }
+            },
+            llave(salida, v) {
+                const t = ctx.currentTime;
+                [0, 0.13, 0.36].forEach((d, i) => {
+                    const s = ruido(0.05); const f = filtro('highpass', 2500); const g = ganancia(0);
+                    envolvente(g, t + d, 0.002, (i === 2 ? 1 : 0.6) * v, 0.04);
+                    s.connect(f).connect(g).connect(salida); s.start(t + d); s.stop(t + d + 0.06);
+                    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 2200 + i * 300;
+                    const go = ganancia(0); envolvente(go, t + d, 0.002, 0.18 * v, 0.15);
+                    o.connect(go).connect(salida); o.start(t + d); o.stop(t + d + 0.2);
+                });
+                golpeSeco(salida, t + 0.4, 0.25 * v, 1200);
+            },
+            puerta(salida, v) {
+                const t = ctx.currentTime;
+                const o = ctx.createOscillator(); o.type = 'sawtooth';
+                const pasos = 24; const curva = new Float32Array(pasos);
+                for (let i = 0; i < pasos; i++) curva[i] = 70 + Math.random() * 60 + Math.sin(i / 3) * 20;
+                o.frequency.setValueCurveAtTime(curva, t, 1.6);
+                const f = filtro('bandpass', 750, 5); const g = ganancia(0);
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.25);
+                g.gain.setValueAtTime(0.5 * v, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+                o.connect(f).connect(g).connect(salida); o.start(t); o.stop(t + 1.75);
+            },
+            objeto(salida, v) {
+                const t = ctx.currentTime;
+                [659.25, 987.77, 1318.5].forEach((fr, i) => nota(salida, t + i * 0.08, fr, 0.25 * v, 1.4));
+            },
+            papel(salida, v) {
+                const t = ctx.currentTime;
+                for (let i = 0; i < 7; i++) {
+                    const ini = t + Math.random() * 0.45; const dur = 0.02 + Math.random() * 0.05;
+                    const s = ruido(dur + 0.02); const f = filtro('highpass', 1800); const g = ganancia(0);
+                    envolvente(g, ini, 0.003, (0.3 + Math.random() * 0.5) * v, dur);
+                    s.connect(f).connect(g).connect(salida); s.start(ini); s.stop(ini + dur + 0.02);
+                }
+            },
+            latido(salida, v) {
+                const t = ctx.currentTime;
+                [[0, 1], [0.19, 0.7]].forEach(([d, a]) => {
+                    const o = ctx.createOscillator(); o.type = 'sine';
+                    o.frequency.setValueAtTime(58, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + 0.12);
+                    const g = ganancia(0); envolvente(g, t + d, 0.01, a * v, 0.14);
+                    o.connect(g).connect(salida); o.start(t + d); o.stop(t + d + 0.2);
+                });
+            },
+
+            /* ----- Sonidos en bucle: devuelven { parar(ms) } ----- */
+            cajaMusica(salida, v, op) {
+                const g = ganancia(1); g.connect(salida);
+                const pulso = op && op.desafinada ? 0.5 : 0.4;
+                let i = 0; let compas = 0; let tSig = ctx.currentTime + 0.05; let activo = true;
+                const prog = setInterval(() => {
+                    if (!activo) return;
+                    while (tSig < ctx.currentTime + 0.3) {
+                        const [n, beats] = NANA[i];
+                        let fr = NOTA[n];
+                        if (op && op.desafinada) fr *= Math.pow(2, (Math.random() * 60 - 30) / 1200);
+                        nota(g, tSig, fr, 0.22 * v, 1.6);
+                        if (i === 0 || i === 6 || i === 11 || i === 17) {
+                            nota(g, tSig, NOTA[BAJOS[compas % BAJOS.length]], 0.12 * v, 2.2);
+                            compas++;
+                        }
+                        tSig += beats * pulso * (op && op.desafinada ? 1 + Math.random() * 0.25 : 1);
+                        i = (i + 1) % NANA.length;
+                        if (i === 0) tSig += pulso * 2;
+                    }
+                }, 80);
+                return {
+                    parar(ms) {
+                        activo = false; clearInterval(prog);
+                        const t = ctx.currentTime;
+                        g.gain.cancelScheduledValues(t);
+                        g.gain.setValueAtTime(g.gain.value, t);
+                        g.gain.linearRampToValueAtTime(0, t + Math.max(0.01, (ms || 0) / 1000));
+                        setTimeout(() => g.disconnect(), (ms || 0) + 2500);
+                    },
+                    volumen(nv, ms) { g.gain.linearRampToValueAtTime(nv / v, ctx.currentTime + (ms || 300) / 1000); }
+                };
+            },
+            drone(salida, v) {
+                const g = ganancia(0); g.connect(salida);
+                const t = ctx.currentTime;
+                g.gain.linearRampToValueAtTime(0.25 * v, t + 3);
+                const f = filtro('lowpass', 170, 2); f.connect(g);
+                const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = ganancia(70);
+                lfo.connect(lg).connect(f.frequency); lfo.start();
+                const osc = [55, 55.45, 82.6].map((fr) => {
+                    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); return o;
+                });
+                const s = ctx.createBufferSource(); s.buffer = bufferRuido(4, 'marron'); s.loop = true;
+                const gs = ganancia(0.5); s.connect(filtro('lowpass', 300)).connect(gs).connect(g); s.start();
+                return {
+                    parar(ms) {
+                        const t2 = ctx.currentTime;
+                        g.gain.cancelScheduledValues(t2); g.gain.setValueAtTime(g.gain.value, t2);
+                        g.gain.linearRampToValueAtTime(0, t2 + Math.max(0.01, (ms || 0) / 1000));
+                        setTimeout(() => { osc.forEach((o) => o.stop()); lfo.stop(); s.stop(); g.disconnect(); }, (ms || 0) + 100);
+                    },
+                    volumen(nv, ms) { g.gain.linearRampToValueAtTime(0.25 * nv, ctx.currentTime + (ms || 300) / 1000); }
+                };
+            }
+        };
+
+        function sintetico(nombre, vol, op) {
+            const c = contexto();
+            if (!c || !SINT[nombre]) return null;
+            return SINT[nombre](master, vol, op) || null;
+        }
+
+        /* Intenta reproducir un archivo; si no existe, usa el sintético. */
+        function porArchivo(src, vol, bucle, op) {
+            return new Promise((res, rej) => {
+                if (!src || faltan.has(src)) { rej(new Error('sin archivo')); return; }
+                const a = new Audio();
+                a.loop = !!bucle;
+                a.preload = 'auto';
+                a.volume = limitar(vol * ajustes.volumen, 0, 1);
+                if (op && op.desafinada) { a.playbackRate = 0.86; a.preservesPitch = false; }
+                let hecho = false;
+                a.addEventListener('error', () => { if (!hecho) { hecho = true; faltan.add(src); rej(new Error('falta')); } }, { once: true });
+                a.src = src;
+                const p = a.play();
+                if (p && p.then) {
+                    p.then(() => { if (!hecho) { hecho = true; res(a); } })
+                     .catch((e) => { if (!hecho) { hecho = true; if (e && e.name !== 'NotAllowedError') faltan.add(src); rej(e); } });
+                }
+            });
+        }
+
+        function efecto(nombre, opciones) {
+            const op = opciones || {};
+            const def = D.SONIDOS[nombre] || { sintetico: nombre };
+            const vol = op.volumen != null ? op.volumen : 0.8;
+            const usarSint = () => { try { sintetico(def.sintetico, vol, op); } catch (e) { console.warn(e); } };
+            if (!def.archivo) { if (gesto || (ctx && ctx.state === 'running')) usarSint(); return; }
+            porArchivo(def.archivo, vol, false, op).catch((e) => { if (!e || e.name !== 'NotAllowedError') usarSint(); });
+        }
+
+        /* Sonido en bucle con control: devuelve { parar(ms) } */
+        function bucle(nombre, opciones) {
+            const op = opciones || {};
+            const def = D.SONIDOS[nombre] || { sintetico: nombre };
+            const vol = op.volumen != null ? op.volumen : 0.5;
+            let control = null; let parado = false;
+            const iniciarSint = () => { if (!parado) control = sintetico(def.sintetico, vol, op); };
+            if (def.archivo) {
+                porArchivo(def.archivo, vol, true, op).then((a) => {
+                    if (parado) { a.pause(); return; }
+                    control = {
+                        parar(ms) { desvanecer(a, 0, ms || 0).then(() => a.pause()); },
+                        volumen(nv, ms) { desvanecer(a, nv * ajustes.volumen, ms || 300); }
+                    };
+                }).catch((e) => { if (!e || e.name !== 'NotAllowedError') alPrimerGesto(iniciarSint); });
+            } else alPrimerGesto(iniciarSint);
+            return {
+                parar(ms) { parado = true; if (control) control.parar(ms); },
+                volumen(nv, ms) { if (control && control.volumen) control.volumen(nv, ms); }
+            };
+        }
+
+        function desvanecer(audio, objetivo, ms) {
+            return new Promise((res) => {
+                const ini = audio.volume; const t0 = performance.now();
+                if (!ms) { audio.volume = limitar(objetivo, 0, 1); res(); return; }
+                function paso() {
+                    const p = Math.min(1, (performance.now() - t0) / ms);
+                    audio.volume = limitar(ini + (objetivo - ini) * p, 0, 1);
+                    if (p < 1) requestAnimationFrame(paso); else res();
+                }
+                requestAnimationFrame(paso);
+            });
+        }
+
+        return { efecto, bucle, alPrimerGesto, volumenGeneral, desvanecer, porArchivo, contexto, desbloquear };
+    })();
+
+    /* =================================================================
+       MÚSICA DE FONDO
+       ================================================================= */
+    const Musica = {
+        audio: null, sint: null, vol: 0.3, src: null, alternativa: null, esperandoGesto: false,
+
+        async iniciar(src, opciones) {
+            const op = opciones || {};
+            this.parar(0);
+            this.src = src; this.vol = op.volumen != null ? op.volumen : 0.3; this.alternativa = op.alternativa || null;
+            if (!src) { if (this.alternativa) this._sintetica(); return; }
+            try {
+                const a = await Sonido.porArchivo(src, 0, true);
+                this.audio = a;
+                Sonido.desbloquear();
+                Sonido.desvanecer(a, this.vol * ajustes.volumen, op.fundido != null ? op.fundido : 1500);
+            } catch (e) {
+                if (e && e.name === 'NotAllowedError') {
+                    // El navegador bloquea el audio hasta que el jugador haga clic
+                    this.esperandoGesto = true;
+                    Sonido.alPrimerGesto(() => { if (this.esperandoGesto && this.src === src) { this.esperandoGesto = false; this.iniciar(src, op); } });
+                } else if (this.alternativa) {
+                    this._sintetica();
+                } else {
+                    console.warn('No se encontró la música:', src);
+                }
+            }
+        },
+        _sintetica() {
+            Sonido.alPrimerGesto(() => { if (!this.sint) this.sint = Sonido.bucle(this.alternativa, { volumen: this.vol * 1.6 }); });
+        },
+        volumen(v, ms) {
+            this.vol = v;
+            if (this.audio) Sonido.desvanecer(this.audio, v * ajustes.volumen, ms || 800);
+            if (this.sint) this.sint.volumen(v * 1.6, ms);
+        },
+        ajustarVolumen() { if (this.audio) this.audio.volume = limitar(this.vol * ajustes.volumen, 0, 1); },
+        parar(ms) {
+            this.esperandoGesto = false;
+            const a = this.audio; this.audio = null;
+            if (a) { if (ms) Sonido.desvanecer(a, 0, ms).then(() => a.pause()); else a.pause(); }
+            if (this.sint) { this.sint.parar(ms || 0); this.sint = null; }
+        },
+        reanudar(ms) {
+            if (this.src) this.iniciar(this.src, { volumen: this.vol, alternativa: this.alternativa, fundido: ms || 1500 });
+            else if (this.alternativa) this._sintetica();
+        }
+    };
+
+    /* =================================================================
+       INTERFAZ (se construye una sola vez por página)
+       ================================================================= */
+    const UI = {};
+
+    const SVG_CORAZON = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.6 2.3 4.5 6.2 4.5c2.2 0 3.6 1.2 4.4 2.5h2.8c.8-1.3 2.2-2.5 4.4-2.5 3.9 0 5.8 4.1 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+    const SVG_MOCHILA = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M16 22c0-8 7-12 16-12s16 4 16 12v32H16z" fill="currentColor" fill-opacity=".15"/><path d="M24 10V6h16v4M16 34h32M26 34v8h12v-8"/></svg>';
+    const SVG_OJO = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 32s10-16 28-16 28 16 28 16-10 16-28 16S4 32 4 32z"/><circle cx="32" cy="32" r="8" fill="currentColor" fill-opacity=".35"/></svg>';
+    const SVG_MENU = '<svg viewBox="0 0 64 64" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M14 18h36M14 32h36M14 46h36"/></svg>';
+
+    function construirInterfaz() {
+        if (UI.listo) return;
+        UI.listo = true;
+        const b = document.body;
+
+        UI.mundo = crear('div', '', b); UI.mundo.id = 'hw-mundo';
+        UI.escenario = crear('div', '', UI.mundo); UI.escenario.id = 'hw-escenario';
+        UI.fondo = crear('img', 'hw-fondo', UI.escenario); UI.fondo.alt = ''; UI.fondo.draggable = false;
+        UI.velo = crear('div', 'hw-velo', UI.escenario);
+        crear('div', 'hw-vineta', UI.escenario);
+        UI.zonas = crear('div', '', UI.escenario);
+
+        UI.linterna = crear('div', '', b); UI.linterna.id = 'hw-linterna';
+        UI.sombras = crear('div', '', b); UI.sombras.id = 'hw-sombras';
+        UI.efectos = crear('div', '', b); UI.efectos.id = 'hw-efectos';
+        UI.luz = crear('div', '', b); UI.luz.id = 'hw-luz';
+        UI.panico = crear('div', '', b); UI.panico.id = 'hw-panico';
+        UI.tituloSala = crear('div', '', b); UI.tituloSala.id = 'hw-titulo-sala';
+
+        UI.volver = crear('button', '', b, 'Volver'); UI.volver.id = 'hw-volver'; UI.volver.hidden = true;
+
+        UI.hud = crear('div', '', b); UI.hud.id = 'hw-hud';
+        UI.corazon = crear('div', '', UI.hud, SVG_CORAZON + '<span class="hw-lpm">75 lpm</span><span class="hw-estado">calma</span>');
+        UI.corazon.id = 'hw-corazon';
+
+        UI.botones = crear('div', '', b); UI.botones.id = 'hw-botones';
+        UI.botonOjo = crear('button', 'hw-boton-icono', UI.botones, SVG_OJO);
+        UI.botonOjo.title = 'Examinar la escena (E)';
+        UI.botonMochila = crear('button', 'hw-boton-icono', UI.botones, SVG_MOCHILA + '<img src="images/mochila.png" alt="" onerror="this.remove()"><span class="hw-contador"></span>');
+        UI.botonMochila.title = 'Mochila (I)';
+        UI.botonMenu = crear('button', 'hw-boton-icono', UI.botones, SVG_MENU);
+        UI.botonMenu.title = 'Opciones';
+
+        UI.mochila = crear('div', '', b,
+            '<h3>Mochila</h3><div class="hw-pestanas"><button class="hw-pestana hw-activa" data-p="objetos">Objetos</button>' +
+            '<button class="hw-pestana" data-p="diario">Diario</button></div><div class="hw-contenido"></div>');
+        UI.mochila.id = 'hw-mochila';
+
+        UI.menu = crear('div', '', b,
+            '<label>Volumen<input type="range" min="0" max="1" step="0.05"></label>' +
+            '<button data-accion="titulo">Guardar y salir al título</button>' +
+            '<p>Clic o Espacio: avanzar el texto · E: examinar · I: mochila · Esc: cerrar.<br>' +
+            'La partida se guarda sola en cada sala.</p>');
+        UI.menu.id = 'hw-menu';
+
+        UI.captura = crear('div', '', b); UI.captura.id = 'hw-captura';
+        UI.dialogo = crear('div', '', b, '<div class="hw-nombre"></div><div class="hw-texto"></div><div class="hw-sigue">▼</div>');
+        UI.dialogo.id = 'hw-dialogo';
+        UI.opciones = crear('div', '', b); UI.opciones.id = 'hw-opciones';
+        UI.nota = crear('div', '', b); UI.nota.id = 'hw-nota';
+        UI.avisos = crear('div', '', b); UI.avisos.id = 'hw-avisos';
+        UI.telon = crear('div', '', b); UI.telon.id = 'hw-telon';
+        UI.final = crear('div', '', b); UI.final.id = 'hw-final';
+        UI.negro = crear('div', '', b); UI.negro.id = 'hw-negro';
+        UI.etiqueta = crear('div', '', b); UI.etiqueta.id = 'hw-etiqueta';
+        UI.cursor = crear('div', '', b, '<div class="hw-cursor-fuera"></div><div class="hw-cursor-dentro"></div>');
+        UI.cursor.id = 'hw-cursor';
+
+        // Cursor rojo solo si hay ratón
+        if (window.matchMedia && matchMedia('(pointer: fine)').matches) document.documentElement.classList.add('hw-cursor');
+
+        conectarEventosGlobales();
+        window.addEventListener('resize', ajustarEscenario);
+    }
+
+    /* ---------- Escenario con la proporción de la imagen ---------- */
+    let proporcion = 16 / 9;
+    function ajustarEscenario() {
+        const vw = window.innerWidth; const vh = window.innerHeight;
+        let w, h;
+        if (vw / vh > proporcion) { w = vw; h = vw / proporcion; } else { h = vh; w = vh * proporcion; }
+        UI.escenario.style.width = w + 'px';
+        UI.escenario.style.height = h + 'px';
+    }
+
+    function zoom(escala, brillo) {
+        UI.escenario.style.transform = 'translate(-50%, -50%) scale(' + escala + ')';
+        UI.escenario.style.filter = brillo != null ? 'brightness(' + brillo + ')' : '';
+    }
+
+    function cargarFondo(src, alternativo) {
+        return new Promise((res) => {
+            const img = UI.fondo;
+            let intentos = [src, alternativo].filter(Boolean);
+            const siguiente = () => {
+                const s = intentos.shift();
+                if (!s) {
+                    img.removeAttribute('src'); img.style.opacity = '0';
+                    UI.escenario.classList.add('hw-sin-imagen');
+                    proporcion = 16 / 9; ajustarEscenario(); res(false); return;
+                }
+                img.onload = () => {
+                    UI.escenario.classList.remove('hw-sin-imagen');
+                    img.style.opacity = '1';
+                    proporcion = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 16 / 9;
+                    ajustarEscenario(); res(true);
+                };
+                img.onerror = () => { console.warn('No se encontró la imagen:', s); siguiente(); };
+                img.src = s;
+            };
+            if (!intentos.length) { intentos = [null]; }
+            siguiente();
+        });
+    }
+
+    /* =================================================================
+       CORAZÓN (ritmo cardíaco)
+       Verde < 90 lpm · Amarillo 90-119 · Rojo ≥ 120
+       ================================================================= */
+    const Corazon = {
+        valor: 75, base: 75, retener: 0, temporizador: null,
+        iniciar() {
+            this.valor = partida ? partida.corazon : 75;
+            this.base = partida ? partida.corazonBase : 75;
+            this.pintar();
+            clearInterval(this.temporizador);
+            this.temporizador = setInterval(() => this.tick(), 1000);
+            const latir = () => {
+                if (this.valor >= 125 && !document.hidden && !finalMostrado) Sonido.efecto('latido', { volumen: limitar((this.valor - 110) / 90, 0.15, 0.6) });
+                setTimeout(latir, 60000 / this.valor);
+            };
+            setTimeout(latir, 1000);
+        },
+        fijar(v, mantener) {
+            this.valor = limitar(Math.round(v), 55, 185);
+            this.retener = performance.now() + (mantener != null ? mantener : 3500);
+            this.pintar(); this.guardar();
+        },
+        fijarBase(v) { this.base = limitar(Math.round(v), 60, 120); this.guardar(); },
+        tick() {
+            if (performance.now() < this.retener) return;
+            const dif = this.valor - this.base;
+            if (dif > 0) this.valor -= Math.max(1, Math.round(dif * 0.07));
+            else if (dif < 0) this.valor += 1;
+            else if (Math.random() < 0.3) this.valor += Math.random() < 0.5 ? -1 : 1;
+            this.pintar();
+            if (Math.random() < 0.25) this.guardar();
+        },
+        guardar() { if (partida) { partida.corazon = this.valor; partida.corazonBase = this.base; guardar(); } },
+        pintar() {
+            if (!UI.corazon) return;
+            const v = this.valor;
+            const estado = v >= 120 ? 'panico' : v >= 90 ? 'nervioso' : 'calma';
+            UI.corazon.classList.toggle('hw-nervioso', estado === 'nervioso');
+            UI.corazon.classList.toggle('hw-panico', estado === 'panico');
+            UI.corazon.querySelector('.hw-lpm').textContent = v + ' lpm';
+            UI.corazon.querySelector('.hw-estado').textContent = estado === 'panico' ? 'pánico' : estado === 'nervioso' ? 'nervioso' : 'calma';
+            const periodo = (60 / v).toFixed(2) + 's';
+            UI.corazon.style.setProperty('--periodo', periodo);
+            UI.panico.style.setProperty('--periodo', periodo);
+            UI.panico.style.opacity = finalMostrado ? 0 : limitar((v - 112) / 60, 0, 0.85);
+            UI.panico.classList.toggle('hw-late', v >= 120);
+        }
+    };
+
+    /* =================================================================
+       DIÁLOGO (máquina de escribir, avance con clic / Espacio)
+       ================================================================= */
+    const Dialogo = {
+        esperando: null, escribiendo: false, completar: null, visible: false,
+
+        mostrar(estilo, quien) {
+            UI.dialogo.className = 'hw-visible hw-' + (estilo || 'monologo');
+            UI.dialogo.querySelector('.hw-nombre').textContent = quien || '';
+            this.visible = true;
+            document.body.classList.add('hw-dialogando');
+        },
+        ocultar() {
+            UI.dialogo.classList.remove('hw-visible', 'hw-listo');
+            this.visible = false;
+            document.body.classList.remove('hw-dialogando');
+        },
+        escribir(texto) {
+            const caja = UI.dialogo.querySelector('.hw-texto');
+            caja.textContent = '';
+            UI.dialogo.classList.remove('hw-listo');
+            this.escribiendo = true;
+            return new Promise((res) => {
+                let i = 0; let t = null;
+                const terminar = () => { clearTimeout(t); caja.textContent = texto; this.escribiendo = false; this.completar = null; UI.dialogo.classList.add('hw-listo'); res(); };
+                this.completar = terminar;
+                const paso = () => {
+                    if (!this.escribiendo) return;
+                    i++;
+                    caja.textContent = texto.slice(0, i);
+                    if (i >= texto.length) { terminar(); return; }
+                    const c = texto[i - 1];
+                    let espera = 24;
+                    if ('.!?…'.includes(c) && texto[i] !== '.' ) espera = 230;
+                    else if (',;:'.includes(c)) espera = 90;
+                    else if (c === '\n') espera = 200;
+                    t = setTimeout(paso, espera);
+                };
+                t = setTimeout(paso, 60);
+            });
+        },
+        async decir(texto, op) {
+            op = op || {};
+            this.mostrar(op.estilo, op.quien);
+            await this.escribir(texto);
+            if (op.auto) { await esperar(op.auto); return; }
+            await new Promise((res) => {
+                this.esperando = res;
+                UI.captura.classList.add('hw-activa');
+            });
+        },
+        avanzar() {
+            if (this.escribiendo && this.completar) { this.completar(); return; }
+            if (this.esperando) {
+                const r = this.esperando; this.esperando = null;
+                UI.captura.classList.remove('hw-activa');
+                UI.dialogo.classList.remove('hw-listo');
+                r();
+            }
+        }
+    };
+
+    /* ---------- Decisiones ---------- */
+    function elegir(pregunta, opciones) {
+        return new Promise((res) => {
+            if (pregunta) {
+                Dialogo.mostrar('monologo');
+                UI.dialogo.querySelector('.hw-texto').textContent = pregunta;
+            }
+            UI.opciones.innerHTML = '';
+            const validas = opciones.filter((o) => o.si === undefined || o.si);
+            const terminar = (valor) => {
+                UI.opciones.classList.remove('hw-visible');
+                UI.opciones.innerHTML = '';
+                document.removeEventListener('keydown', teclas, true);
+                eleccionActiva = null;
+                res(valor);
+            };
+            validas.forEach((o, i) => {
+                const btn = crear('button', 'hw-opcion', UI.opciones, '<span class="hw-tecla">' + (i + 1) + '</span>');
+                btn.appendChild(document.createTextNode(o.texto));
+                btn.style.animationDelay = (i * 0.08) + 's';
+                btn.addEventListener('click', (e) => { e.stopPropagation(); terminar(o.valor); });
+            });
+            const teclas = (e) => {
+                const n = parseInt(e.key, 10);
+                if (n >= 1 && n <= validas.length) { e.preventDefault(); e.stopPropagation(); terminar(validas[n - 1].valor); }
+            };
+            document.addEventListener('keydown', teclas, true);
+            eleccionActiva = true;
+            UI.opciones.classList.add('hw-visible');
+        });
+    }
+    let eleccionActiva = null;
+
+    /* ---------- Hojas, carteles ---------- */
+    let notaAbierta = null;
+    function mostrarPapel(nota) {
+        return new Promise((res) => {
+            Dialogo.ocultar();
+            const estilo = nota.estilo || 'rasgada';
+            UI.nota.innerHTML = '';
+            const papel = crear('div', 'hw-papel hw-' + estilo, UI.nota);
+            if (nota.titulo) crear('h2', '', papel).textContent = nota.titulo;
+            const cuerpo = crear('div', '', papel); cuerpo.textContent = nota.texto;
+            if (nota.firma) crear('span', 'hw-firma', papel).textContent = nota.firma;
+            crear('span', 'hw-cerrar-nota', papel).textContent = 'clic para cerrar';
+            UI.nota.classList.add('hw-visible');
+            const abierta = performance.now();
+            const cerrar = () => {
+                if (performance.now() - abierta < 500) return;
+                UI.nota.classList.remove('hw-visible');
+                UI.nota.removeEventListener('click', cerrar);
+                notaAbierta = null;
+                setTimeout(res, 350);
+            };
+            UI.nota.addEventListener('click', cerrar);
+            notaAbierta = cerrar;
+        });
+    }
+
+    async function leerNota(id) {
+        const nota = D.NOTAS[id];
+        if (!nota) { console.warn('Nota desconocida:', id); return; }
+        Sonido.efecto('papel', { volumen: 0.6 });
+        const nueva = nota.diario && partida && !partida.notas.includes(id);
+        if (nueva) { partida.notas.push(id); guardar(); }
+        await mostrarPapel(nota);
+        if (nueva) { aviso(D.ICONO.hoja, 'Nueva hoja en el diario: ' + nota.titulo, '#ddd2b6'); pintarMochila(); saltarBoton(UI.botonMochila); }
+    }
+
+    /* ---------- Avisos ---------- */
+    function aviso(icono, texto, color) {
+        const a = crear('div', 'hw-aviso', UI.avisos, icono || '');
+        if (color) a.style.color = color;
+        crear('span', '', a).textContent = texto;
+        a.querySelector('span').style.color = '#f5e7c8';
+        setTimeout(() => a.remove(), 4000);
+    }
+
+    function saltarBoton(btn) { btn.classList.remove('hw-salta'); void btn.offsetWidth; btn.classList.add('hw-salta'); }
+
+    /* =================================================================
+       MOCHILA
+       ================================================================= */
+    let pestana = 'objetos';
+    function pintarMochila() {
+        if (!UI.mochila || !partida) return;
+        const cont = UI.mochila.querySelector('.hw-contenido');
+        UI.botonMochila.querySelector('.hw-contador').textContent = partida.inventario.length || '';
+        UI.mochila.querySelectorAll('.hw-pestana').forEach((p) => p.classList.toggle('hw-activa', p.dataset.p === pestana));
+        cont.innerHTML = '';
+        if (pestana === 'objetos') {
+            if (!partida.inventario.length) { crear('p', 'hw-vacio', cont).textContent = 'Vacía'; return; }
+            const rejilla = crear('div', 'hw-rejilla', cont);
+            const desc = crear('div', 'hw-descripcion', cont);
+            desc.textContent = 'Elige un objeto para examinarlo.';
+            partida.inventario.forEach((id) => {
+                const o = D.OBJETOS[id]; if (!o) return;
+                const btn = crear('button', 'hw-objeto', rejilla, o.icono);
+                btn.style.color = o.color || '#ddd';
+                const n = crear('span', '', btn); n.textContent = o.nombre; n.style.color = '#e7dccb';
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    rejilla.querySelectorAll('.hw-objeto').forEach((x) => x.classList.remove('hw-elegido'));
+                    btn.classList.add('hw-elegido');
+                    desc.textContent = o.descripcion;
+                });
+            });
+        } else {
+            const ids = Object.keys(D.NOTAS).filter((k) => D.NOTAS[k].diario && partida.notas.includes(k));
+            if (!ids.length) { crear('p', 'hw-vacio', cont).textContent = 'Todavía no has encontrado ninguna hoja.'; return; }
+            const ul = crear('ul', 'hw-lista-notas', cont);
+            ids.forEach((id) => {
+                const nota = D.NOTAS[id];
+                const li = crear('li', '', ul);
+                const btn = crear('button', '', li);
+                btn.textContent = nota.titulo;
+                crear('small', '', btn).textContent = nota.lugar || '';
+                btn.addEventListener('click', (e) => { e.stopPropagation(); cerrarPaneles(); mostrarPapel(nota); });
+            });
+            const paginas = ['pagina1', 'pagina2', 'pagina3', 'pagina4'].filter((p) => partida.notas.includes(p)).length;
+            crear('p', 'hw-vacio', cont).textContent = 'Páginas encontradas: ' + paginas + ' / 4';
+        }
+    }
+
+    function abrirMochila() {
+        if (ocupado || finalMostrado) return;
+        UI.menu.classList.remove('hw-visible');
+        UI.mochila.classList.toggle('hw-visible');
+        pintarMochila();
+    }
+    function abrirMenu() {
+        UI.mochila.classList.remove('hw-visible');
+        UI.menu.classList.toggle('hw-visible');
+        UI.menu.querySelector('input').value = ajustes.volumen;
+    }
+    function cerrarPaneles() { UI.mochila.classList.remove('hw-visible'); UI.menu.classList.remove('hw-visible'); }
+
+    function dar(id, op) {
+        if (!partida || partida.inventario.includes(id)) return;
+        partida.inventario.push(id); guardar();
+        const o = D.OBJETOS[id];
+        if (!(op && op.silencioso)) {
+            Sonido.efecto('objeto', { volumen: 0.7 });
+            if (o) aviso(o.icono, 'Has obtenido: ' + o.nombre, o.color);
+        }
+        pintarMochila(); saltarBoton(UI.botonMochila);
+    }
+    function quitar(id) {
+        if (!partida) return;
+        partida.inventario = partida.inventario.filter((x) => x !== id); guardar(); pintarMochila();
+    }
+
+    /* =================================================================
+       ZONAS
+       ================================================================= */
+    function claveZona(z) { return escenaActual.id + ':' + vistaActual.id + ':' + z.id; }
+
+    function pintarZonas() {
+        UI.zonas.innerHTML = '';
+        (vistaActual.zonas || []).forEach((z) => {
+            const el = crear('div', 'hw-zona', UI.zonas);
+            el.style.left = z.x + '%'; el.style.top = z.y + '%';
+            el.style.width = z.w + '%'; el.style.height = z.h + '%';
+            if (z.forma === 'elipse') el.style.borderRadius = '50%';
+            if (z.brillo) crear('div', 'hw-destello', el);
+            if (z.flecha) crear('div', 'hw-flecha', el, '→');
+            el._zona = z;
+            z._el = el;
+            el.addEventListener('mouseenter', () => { UI.cursor.classList.add('hw-sobre'); mostrarEtiqueta(z.nombre); });
+            el.addEventListener('mouseleave', () => { UI.cursor.classList.remove('hw-sobre'); ocultarEtiqueta(); });
+            el.addEventListener('click', (e) => { e.stopPropagation(); pulsarZona(z); });
+        });
+        refrescarZonas();
+        if (MODO_EDITOR) Editor.preparar();
+    }
+
+    function refrescarZonas() {
+        (vistaActual.zonas || []).forEach((z) => {
+            if (!z._el) return;
+            const visible = typeof z.si === 'function' ? !!z.si(J) : true;
+            z._el.classList.toggle('hw-oculta', !visible);
+            z._el.classList.toggle('hw-nueva', !partida.examinado[claveZona(z)]);
+        });
+    }
+
+    function mostrarEtiqueta(texto) {
+        if (!texto || ocupado || MODO_EDITOR) return;
+        UI.etiqueta.textContent = texto;
+        UI.etiqueta.classList.add('hw-visible');
+    }
+    function ocultarEtiqueta() { UI.etiqueta.classList.remove('hw-visible'); }
+
+    function revelarZonas() {
+        if (ocupado) return;
+        const els = UI.zonas.querySelectorAll('.hw-zona:not(.hw-oculta)');
+        els.forEach((el) => el.classList.add('hw-revelada'));
+        setTimeout(() => els.forEach((el) => el.classList.remove('hw-revelada')), 2600);
+    }
+
+    async function pulsarZona(z) {
+        if (ocupado || MODO_EDITOR || finalMostrado) return;
+        ocultarEtiqueta();
+        UI.cursor.classList.remove('hw-sobre');
+        partida.examinado[claveZona(z)] = true; guardar();
+        await ejecutar(z.accion);
+    }
+
+    async function ejecutar(fn) {
+        if (typeof fn !== 'function') return;
+        ocupado = true;
+        document.body.classList.add('hw-ocupado');
+        cerrarPaneles();
+        try { await fn(J); } catch (e) { console.error('Error en el guion:', e); }
+        Dialogo.ocultar();
+        ocupado = false;
+        document.body.classList.remove('hw-ocupado');
+        if (vistaActual) refrescarZonas();
+    }
+
+    /* =================================================================
+       SOMBRAS Y APARICIONES
+       ================================================================= */
+    const SVG_SOMBRA =
+        '<svg viewBox="0 0 200 500" preserveAspectRatio="xMidYMax meet"><defs>' +
+        '<linearGradient id="hwGradSombra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="1"/>' +
+        '<stop offset=".7" stop-color="#030303" stop-opacity=".97"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
+        '<filter id="hwHumo" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7"/>' +
+        '<feDisplacementMap in="SourceGraphic" scale="14"/><feGaussianBlur stdDeviation="2.2"/></filter>' +
+        '<filter id="hwBrillo" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+        '<path filter="url(#hwHumo)" fill="url(#hwGradSombra)" d="M100,16 C123,16 135,38 134,62 C133,84 121,98 113,104 C141,110 161,122 167,150 C173,190 177,250 179,330 C180,352 174,364 168,354 C162,300 156,240 151,202 C151,262 149,332 147,420 C141,470 121,500 100,500 C79,500 59,470 53,420 C51,332 49,262 49,202 C44,240 38,300 32,354 C26,364 20,352 21,330 C23,250 27,190 33,150 C39,122 59,110 87,104 C79,98 67,84 66,62 C65,38 77,16 100,16 Z"/>' +
+        '<g class="hw-ojos" filter="url(#hwBrillo)"><ellipse cx="87" cy="60" rx="6" ry="3.2" fill="#ff1a1a"/><ellipse cx="113" cy="60" rx="6" ry="3.2" fill="#ff1a1a"/></g></svg>';
+
+    const SVG_NINA =
+        '<svg viewBox="0 0 200 400"><defs><radialGradient id="hwGradNina" cx=".5" cy=".4" r=".7">' +
+        '<stop offset="0" stop-color="#fffaf0" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9c4" stop-opacity=".55"/></radialGradient></defs>' +
+        '<g fill="url(#hwGradNina)"><circle cx="100" cy="72" r="34"/><ellipse cx="62" cy="80" rx="10" ry="18"/><ellipse cx="138" cy="80" rx="10" ry="18"/>' +
+        '<path d="M76 112 Q100 102 124 112 L160 286 Q100 300 40 286 Z"/><path d="M80 120 L52 210 L60 214 L88 132Z"/><path d="M120 120 L148 210 L140 214 L112 132Z"/>' +
+        '<rect x="82" y="284" width="12" height="80" rx="5"/><rect x="106" y="284" width="12" height="80" rx="5"/></g></svg>';
+
+    const SVG_ROSTRO =
+        '<svg viewBox="0 0 100 130"><ellipse cx="50" cy="62" rx="40" ry="54" fill="#d9dce6" fill-opacity=".88"/>' +
+        '<ellipse cx="34" cy="56" rx="8" ry="11" fill="#000"/><ellipse cx="66" cy="56" rx="8" ry="11" fill="#000"/>' +
+        '<ellipse cx="50" cy="96" rx="7" ry="4" fill="#111"/></svg>';
+
+    let sombraFija = null;
+
+    async function sombra(tipo, op) {
+        op = op || {};
+        if (tipo === 'tenue') {
+            const s = crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            s.querySelector('.hw-ojos').style.opacity = '0';
+            const x = op.desde != null ? op.desde : 68;
+            UI.linterna.style.setProperty('--lx', x + '%');
+            Sonido.efecto('whoosh', { volumen: 0.9 });
+            await animar(s, [
+                { left: x + '%', transform: 'translateX(-50%) scale(.32)', opacity: 0, filter: 'blur(4px)' },
+                { left: x + '%', transform: 'translateX(-50%) scale(.38)', opacity: 0.65, filter: 'blur(3px)', offset: 0.35 },
+                { left: '50%', transform: 'translateX(-50%) translateY(35%) scale(3.4)', opacity: 0.9, filter: 'blur(1px)', offset: 0.85 },
+                { left: '50%', transform: 'translateX(-50%) translateY(40%) scale(4)', opacity: 0, filter: 'blur(8px)' }
+            ], { duration: 1500, easing: 'ease-in' });
+            s.remove();
+            return;
+        }
+        if (tipo === 'grande') {
+            const s = crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            s.style.height = '98vh';
+            UI.linterna.style.setProperty('--lx', '50%'); UI.linterna.style.setProperty('--ly', '40%');
+            Sonido.efecto('boom', { volumen: 1 });
+            sacudir();
+            await animar(s, [
+                { transform: 'translateX(-50%) scale(1.06)', opacity: 0 },
+                { transform: 'translateX(-50%) scale(1)', opacity: 0.97, offset: 0.06 },
+                { transform: 'translateX(-49%) scale(1.01)', opacity: 0.95, offset: 0.3 },
+                { transform: 'translateX(-51%) scale(1.01)', opacity: 0.97, offset: 0.5 },
+                { transform: 'translateX(-50%) scale(1)', opacity: 0.96, offset: 0.66 },
+                { opacity: 0, offset: 0.72 }, { opacity: 0.9, offset: 0.77 },
+                { opacity: 0, offset: 0.83 }, { opacity: 0.7, offset: 0.88 },
+                { transform: 'translateX(-50%) scale(1)', opacity: 0 }
+            ], { duration: 2300, easing: 'linear' });
+            s.remove();
+            return;
+        }
+        if (tipo === 'acecho') {
+            if (sombraFija) sombraFija.remove();
+            const s = crear('div', 'hw-sombra hw-respira', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            s.style.height = op.alto || '80vh';
+            sombraFija = s;
+            await animar(s, [
+                { transform: 'translateX(-50%) translateY(45%)', opacity: 0 },
+                { transform: 'translateX(-50%) translateY(0)', opacity: 0.93 }
+            ], { duration: op.duracion || 3200, easing: 'ease-out' });
+            return;
+        }
+        if (tipo === 'calmar') {
+            if (!sombraFija) return;
+            sombraFija.querySelector('.hw-ojos').style.opacity = '0.15';
+            await animar(sombraFija, [
+                { transform: 'translateX(-50%) translateY(0) scale(1)', opacity: 0.93 },
+                { transform: 'translateX(-50%) translateY(0) scale(.62)', opacity: 0.75 }
+            ], { duration: op.duracion || 3500, easing: 'ease-in-out' });
+            return;
+        }
+        if (tipo === 'hundir') {
+            if (!sombraFija) return;
+            const s = sombraFija; sombraFija = null;
+            await animar(s, [
+                { transform: 'translateX(-50%) translateY(0) scale(.62)', opacity: 0.75 },
+                { transform: 'translateX(-50%) translateY(60%) scale(.62)', opacity: 0 }
+            ], { duration: op.duracion || 3000, easing: 'ease-in' });
+            s.remove();
+            return;
+        }
+        if (tipo === 'nina') {
+            const n = crear('div', 'hw-nina', UI.sombras, SVG_NINA);
+            if (sombraFija) {
+                const s = sombraFija; sombraFija = null;
+                animar(s, [{ opacity: 0.75 }, { opacity: 0, filter: 'blur(12px)' }], { duration: 2500 }).then(() => s.remove());
+            }
+            await animar(n, [{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 2600, easing: 'ease-out' });
+            sombraFija = n;
+            return;
+        }
+        if (tipo === 'ataque') {
+            const s = sombraFija || crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            sombraFija = null;
+            Sonido.efecto('whoosh', { volumen: 1 });
+            Sonido.efecto('boom', { volumen: 0.8 });
+            await animar(s, [
+                { transform: 'translateX(-50%) scale(1)', opacity: 0.95 },
+                { transform: 'translateX(-50%) translateY(50%) scale(6)', opacity: 1 }
+            ], { duration: 650, easing: 'ease-in' });
+            UI.telon.style.transition = 'none'; UI.telon.style.opacity = '1';
+            s.remove();
+            return;
+        }
+        if (tipo === 'rostro') {
+            const r = crear('div', 'hw-rostro', UI.escenario, SVG_ROSTRO);
+            r.style.left = (op.x != null ? op.x : 50) + '%';
+            r.style.top = (op.y != null ? op.y : 40) + '%';
+            r.style.zIndex = 6;
+            Sonido.efecto('susurro', { volumen: 0.7 });
+            await animar(r, [{ opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }], { duration: 550 });
+            r.remove();
+            return;
+        }
+        if (tipo === 'ocultar') {
+            const s = sombraFija; sombraFija = null;
+            if (s) { await animar(s, [{ opacity: getComputedStyle(s).opacity }, { opacity: 0, filter: 'blur(14px)' }], { duration: op.duracion || 2500 }); s.remove(); }
+        }
+    }
+
+    /* =================================================================
+       EFECTOS
+       ================================================================= */
+    function sacudir() {
+        UI.mundo.classList.remove('hw-sacudida'); void UI.mundo.offsetWidth; UI.mundo.classList.add('hw-sacudida');
+    }
+
+    async function efecto(nombre, op) {
+        op = op || {};
+        switch (nombre) {
+            case 'temblor': {
+                Dialogo.ocultar();
+                Sonido.efecto('temblor', { volumen: 1 });
+                UI.mundo.classList.remove('hw-temblando'); void UI.mundo.offsetWidth; UI.mundo.classList.add('hw-temblando');
+                for (let i = 0; i < 60; i++) {
+                    const p = crear('div', 'hw-polvo', UI.efectos);
+                    p.style.left = Math.random() * 100 + '%';
+                    const tam = 1 + Math.random() * 3; p.style.width = p.style.height = tam + 'px';
+                    p.style.animationDuration = (1.5 + Math.random() * 2.5) + 's';
+                    p.style.animationDelay = (Math.random() * 1.8) + 's';
+                    setTimeout(() => p.remove(), 5000);
+                }
+                await esperar(2700);
+                UI.mundo.classList.remove('hw-temblando');
+                return;
+            }
+            case 'sacudida': sacudir(); return;
+            case 'portazo': {
+                Dialogo.ocultar();
+                Sonido.efecto('portazo', { volumen: op.volumen != null ? op.volumen : 1 });
+                UI.telon.style.transition = 'none'; UI.telon.style.opacity = '1';
+                sacudir();
+                await esperar(140);
+                UI.telon.style.transition = 'opacity .5s ease'; UI.telon.style.opacity = '0';
+                await esperar(500);
+                return;
+            }
+            case 'parpadeo': {
+                const serie = [0.9, 0, 0.7, 0, 0.95, 0.2, 0];
+                UI.telon.style.transition = 'none';
+                for (const o of serie) { UI.telon.style.opacity = o; await esperar(70 + Math.random() * 90); }
+                return;
+            }
+            case 'negro': {
+                UI.telon.style.transition = 'opacity ' + ((op.ms || 1200) / 1000) + 's ease';
+                UI.telon.style.opacity = '1';
+                await esperar(op.ms || 1200);
+                return;
+            }
+            case 'aclarar': {
+                UI.telon.style.transition = 'opacity ' + ((op.ms || 1200) / 1000) + 's ease';
+                UI.telon.style.opacity = '0';
+                await esperar(op.ms || 1200);
+                return;
+            }
+            case 'amanecer': {
+                UI.luz.style.transition = 'opacity ' + ((op.ms || 4000) / 1000) + 's ease';
+                UI.luz.style.opacity = '1';
+                UI.velo.style.background = 'rgba(0,0,0,0.05)';
+                await esperar(op.ms || 4000);
+                return;
+            }
+            default: console.warn('Efecto desconocido:', nombre);
+        }
+    }
+
+    /* =================================================================
+       NAVEGACIÓN
+       ================================================================= */
+    async function irA(destino) {
+        if (typeof destino === 'string' && destino.indexOf('vista:') === 0) { await cambiarVista(destino.slice(6)); return; }
+        ocupado = true;
+        document.body.classList.add('hw-ocupado', 'hw-sin-hud');
+        Dialogo.ocultar(); cerrarPaneles(); ocultarEtiqueta();
+        Musica.parar(1300);
+        if (ambiente) { ambiente.parar(1300); ambiente = null; }
+        Corazon.guardar();
+        UI.tituloSala.classList.remove('hw-visible');
+        zoom(1.35, 0.25);
+        await esperar(300);
+        UI.negro.style.opacity = '1';
+        await esperar(1250);
+        location.href = destino;
+        return nunca();
+    }
+
+    async function cambiarVista(id, primeraCarga) {
+        const v = escenaActual.vistas[id];
+        if (!v) { console.error('Vista desconocida:', id); return; }
+        if (!primeraCarga) {
+            Dialogo.ocultar();
+            UI.tituloSala.classList.remove('hw-visible');
+            zoom(1.12, 0.3);
+            UI.negro.style.opacity = '1';
+            await esperar(1150);
+        }
+        vistaActual = v;
+        document.documentElement.style.setProperty('--luz', v.colorLuz || escenaActual.colorLuz || '255, 220, 150');
+        UI.velo.style.setProperty('--oscuridad', v.oscuridad != null ? v.oscuridad : (escenaActual.oscuridad != null ? escenaActual.oscuridad : 0.3));
+        UI.escenario.classList.toggle('hw-acercar', !!(v.acercar || escenaActual.acercar));
+        UI.linterna.classList.toggle('hw-activa', !!(v.linterna || escenaActual.linterna));
+        await cargarFondo(v.fondo || escenaActual.fondo, v.fondoAlternativo || escenaActual.fondoAlternativo);
+        pintarZonas();
+
+        // Botón volver
+        const volver = v.volver !== undefined ? v.volver : escenaActual.volver;
+        if (volver) {
+            UI.volver.hidden = false;
+            UI.volver.textContent = volver.texto || 'Volver';
+            UI.volver.onclick = (e) => { e.stopPropagation(); if (!ocupado) ejecutar(() => irA(volver.destino)); };
+        } else UI.volver.hidden = true;
+
+        // Entrada: del negro a la escena con un pequeño zoom
+        UI.escenario.style.transition = 'none';
+        zoom(1.1, 0.4);
+        void UI.escenario.offsetWidth;
+        UI.escenario.style.transition = '';
+        zoom(1, null);
+        UI.negro.style.opacity = '0';
+        document.body.classList.remove('hw-sin-hud');
+
+        const titulo = v.titulo !== undefined ? v.titulo : escenaActual.titulo;
+        if (titulo) {
+            UI.tituloSala.textContent = titulo;
+            setTimeout(() => UI.tituloSala.classList.add('hw-visible'), 400);
+            setTimeout(() => UI.tituloSala.classList.remove('hw-visible'), 3600);
+        }
+        await esperar(900);
+
+        const clave = escenaActual.id + ':' + id;
+        J.primeraVisita = !partida.visitas[clave];
+        if (!MODO_EDITOR && typeof v.alEntrar === 'function') await v.alEntrar(J);
+        Dialogo.ocultar();
+        partida.visitas[clave] = true; guardar();
+    }
+
+    /* =================================================================
+       API PARA LOS GUIONES (lo que reciben las funciones como "j")
+       ================================================================= */
+    const J = {
+        primeraVisita: false,
+        decir(textos, op) {
+            const lista = Array.isArray(textos) ? textos : [textos];
+            return lista.reduce((p, t) => p.then(() => Dialogo.decir(t, Object.assign({ estilo: 'monologo' }, op))), Promise.resolve());
+        },
+        accion(texto, op) { return Dialogo.decir(texto, Object.assign({ estilo: 'accion' }, op)); },
+        murmullo(texto, op) { return Dialogo.decir(texto, Object.assign({ estilo: 'murmullo' }, op)); },
+        voz(texto, op) { return Dialogo.decir(texto, Object.assign({ estilo: 'voz', quien: '???' }, op)); },
+        sistema(texto) { return Dialogo.decir(texto, { estilo: 'sistema', quien: 'Consejo' }); },
+        ocultar() { Dialogo.ocultar(); },
+        elegir(pregunta, opciones) { return elegir(pregunta, opciones); },
+        leerNota: leerNota,
+        mostrar(id) { const n = D.NOTAS[id]; Sonido.efecto('papel', { volumen: 0.4 }); return n ? mostrarPapel(n) : Promise.resolve(); },
+        dar: dar,
+        quitar: quitar,
+        tiene(id) { return !!partida && partida.inventario.includes(id); },
+        flag(nombre) { return !!partida && !!partida.flags[nombre]; },
+        marcar(nombre, valor) { partida.flags[nombre] = valor === undefined ? true : valor; guardar(); },
+        esperar: esperar,
+        sonido(nombre, op) { Sonido.efecto(nombre, op); },
+        bucle(nombre, op) { return Sonido.bucle(nombre, op); },
+        musica: {
+            parar(ms) { Musica.parar(ms); if (ambiente) { ambiente.parar(ms); ambiente = null; } },
+            reanudar(ms) { Musica.reanudar(ms); if (escenaActual && escenaActual.ambiente && !ambiente) ambiente = Sonido.bucle(escenaActual.ambiente, { volumen: 0.8 }); },
+            volumen(v, ms) { Musica.volumen(v, ms); },
+            cambiar(src, op) { return Musica.iniciar(src, op); }
+        },
+        corazon(valor, mantener) { Corazon.fijar(valor, mantener); },
+        base(valor) { Corazon.fijarBase(valor); },
+        get ritmo() { return Corazon.valor; },
+        efecto: efecto,
+        sombra: sombra,
+        ir: irA,
+        vista(id) { return cambiarVista(id); },
+        final: mostrarFinal
+    };
+
+    /* =================================================================
+       FINAL
+       ================================================================= */
+    async function mostrarFinal(id) {
+        const f = D.FINALES[id];
+        finalMostrado = true;
+        Dialogo.ocultar();
+        const lista = finalesConseguidos();
+        if (!lista.includes(id)) { lista.push(id); almacen.escribir(CLAVE_FINALES, lista); }
+        almacen.borrar(CLAVE_PARTIDA);
+        partida = partidaNueva();   // en memoria, para que nada falle; no se guarda
+        Musica.parar(2500);
+        if (ambiente) { ambiente.parar(2500); ambiente = null; }
+        document.body.classList.add('hw-sin-hud');
+        UI.panico.style.opacity = '0';
+
+        const ids = Object.keys(D.FINALES);
+        UI.final.innerHTML = '';
+        crear('div', 'hw-final-tipo', UI.final).textContent = f.tipo;
+        crear('h1', '', UI.final).textContent = f.titulo;
+        crear('p', 'hw-final-texto', UI.final).textContent = f.texto;
+        crear('p', 'hw-final-texto', UI.final).textContent = 'Finales descubiertos: ' + ids.filter((k) => lista.includes(k)).length + ' / ' + ids.length;
+        const ul = crear('ul', '', UI.final);
+        ids.forEach((k) => {
+            const li = crear('li', lista.includes(k) ? 'hw-conseguido' : '', ul);
+            li.textContent = lista.includes(k) ? D.FINALES[k].titulo : '???';
+        });
+        const btn = crear('button', 'hw-boton-portada hw-secundario', UI.final, 'Volver al inicio');
+        btn.style.marginTop = '18px';
+        btn.addEventListener('click', () => {
+            UI.negro.style.opacity = '1';
+            setTimeout(() => { location.href = PORTADA; }, 1200);
+        });
+        UI.final.classList.add('hw-visible');
+        void UI.final.offsetWidth;
+        UI.final.classList.add('hw-opaco');
+        return nunca();
+    }
+
+    /* =================================================================
+       EVENTOS GLOBALES (cursor, teclado, clics)
+       ================================================================= */
+    function conectarEventosGlobales() {
+        document.addEventListener('pointermove', (e) => {
+            UI.cursor.style.left = e.clientX + 'px';
+            UI.cursor.style.top = e.clientY + 'px';
+            UI.etiqueta.style.left = e.clientX + 'px';
+            UI.etiqueta.style.top = e.clientY + 'px';
+            if (UI.linterna.classList.contains('hw-activa') && !ocupado) {
+                UI.linterna.style.setProperty('--lx', e.clientX + 'px');
+                UI.linterna.style.setProperty('--ly', e.clientY + 'px');
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            const g = crear('div', 'hw-brillo-clic', document.body);
+            g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+            setTimeout(() => g.remove(), 800);
+            // Clic fuera de los paneles: se cierran
+            if (!UI.mochila.contains(e.target) && !UI.menu.contains(e.target) && !UI.botones.contains(e.target)) cerrarPaneles();
+        });
+
+        UI.captura.addEventListener('click', (e) => { e.stopPropagation(); Dialogo.avanzar(); });
+        UI.dialogo.addEventListener('click', (e) => { e.stopPropagation(); Dialogo.avanzar(); });
+
+        UI.botonMochila.addEventListener('click', (e) => { e.stopPropagation(); abrirMochila(); });
+        UI.botonOjo.addEventListener('click', (e) => { e.stopPropagation(); revelarZonas(); });
+        UI.botonMenu.addEventListener('click', (e) => { e.stopPropagation(); abrirMenu(); });
+        UI.mochila.addEventListener('click', (e) => {
+            const p = e.target.closest('.hw-pestana');
+            if (p) { pestana = p.dataset.p; pintarMochila(); }
+        });
+        UI.menu.querySelector('input').addEventListener('input', (e) => Sonido.volumenGeneral(parseFloat(e.target.value)));
+        UI.menu.querySelector('[data-accion="titulo"]').addEventListener('click', () => {
+            Corazon.guardar(); guardar();
+            UI.negro.style.opacity = '1';
+            Musica.parar(1000);
+            setTimeout(() => { location.href = PORTADA; }, 1100);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const k = e.key.toLowerCase();
+            if (notaAbierta && (k === ' ' || k === 'enter' || k === 'escape')) { e.preventDefault(); notaAbierta(); return; }
+            if (eleccionActiva) return;
+            if (k === ' ' || k === 'enter') {
+                if (Dialogo.visible || Dialogo.esperando) { e.preventDefault(); Dialogo.avanzar(); }
+                return;
+            }
+            if (k === 'escape') { cerrarPaneles(); return; }
+            if (document.body.classList.contains('hw-portada-activa') || finalMostrado) return;
+            if (k === 'i') abrirMochila();
+            else if (k === 'e') revelarZonas();
+        });
+
+        // Si el navegador devuelve la página desde la caché (botón "atrás"), recargamos
+        window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+    }
+
+    /* =================================================================
+       MODO EDITOR: mover y redimensionar zonas (?editor en la URL)
+       ================================================================= */
+    const Editor = {
+        panel: null,
+        preparar() {
+            document.body.classList.add('hw-editor');
+            if (!this.panel) {
+                this.panel = crear('div', '', document.body,
+                    '<b>MODO EDITOR</b> · arrastra las zonas para moverlas y la esquina para cambiar su tamaño.<br>' +
+                    'Ratón: <span class="hw-pos">-</span><br><button>Copiar coordenadas</button><textarea readonly></textarea>');
+                this.panel.id = 'hw-editor-panel';
+                const pos = this.panel.querySelector('.hw-pos');
+                document.addEventListener('pointermove', (e) => {
+                    const r = UI.escenario.getBoundingClientRect();
+                    pos.textContent = 'x ' + ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%  ·  y ' + ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%';
+                });
+                const vistas = Object.keys(escenaActual.vistas);
+                if (vistas.length > 1) {
+                    const fila = crear('div', '', this.panel, 'Vistas: ');
+                    vistas.forEach((v) => {
+                        const b = crear('button', '', fila); b.textContent = v;
+                        b.addEventListener('click', () => cambiarVista(v));
+                    });
+                }
+                this.panel.querySelector('button').addEventListener('click', () => {
+                    const ta = this.panel.querySelector('textarea');
+                    ta.select();
+                    if (navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(() => {});
+                    try { document.execCommand('copy'); } catch (e) { /* nada */ }
+                });
+            }
+            UI.zonas.querySelectorAll('.hw-zona').forEach((el) => {
+                const z = el._zona;
+                crear('div', 'hw-editor-id', el).textContent = z.id;
+                const asa = crear('div', 'hw-editor-asa', el);
+                this.arrastrable(el, z, false);
+                this.arrastrable(asa, z, true);
+            });
+            this.volcar();
+        },
+        arrastrable(el, z, redimensionar) {
+            el.addEventListener('pointerdown', (e) => {
+                e.stopPropagation(); e.preventDefault();
+                const r = UI.escenario.getBoundingClientRect();
+                const ini = { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, zw: z.w, zh: z.h };
+                const mover = (ev) => {
+                    const dx = (ev.clientX - ini.x) / r.width * 100;
+                    const dy = (ev.clientY - ini.y) / r.height * 100;
+                    if (redimensionar) { z.w = Math.max(1, +(ini.zw + dx).toFixed(1)); z.h = Math.max(1, +(ini.zh + dy).toFixed(1)); }
+                    else { z.x = +(ini.zx + dx).toFixed(1); z.y = +(ini.zy + dy).toFixed(1); }
+                    const zel = z._el;
+                    zel.style.left = z.x + '%'; zel.style.top = z.y + '%'; zel.style.width = z.w + '%'; zel.style.height = z.h + '%';
+                    this.volcar();
+                };
+                const soltar = () => { document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar); };
+                document.addEventListener('pointermove', mover);
+                document.addEventListener('pointerup', soltar);
+            });
+        },
+        volcar() {
+            const ta = this.panel.querySelector('textarea');
+            ta.value = '// Vista: ' + vistaActual.id + '\n' + (vistaActual.zonas || []).map((z) =>
+                "{ id: '" + z.id + "', x: " + z.x + ', y: ' + z.y + ', w: ' + z.w + ', h: ' + z.h + ' }').join('\n');
+        }
+    };
+
+    /* =================================================================
+       ARRANQUE DE UNA ESCENA
+       ================================================================= */
+    function normalizar(cfg) {
+        if (!cfg.vistas) {
+            cfg.vistas = { principal: { zonas: cfg.zonas || [], alEntrar: cfg.alEntrar } };
+            cfg.vistaInicial = 'principal';
+        }
+        Object.keys(cfg.vistas).forEach((k) => { cfg.vistas[k].id = k; });
+        cfg.vistaInicial = cfg.vistaInicial || Object.keys(cfg.vistas)[0];
+        return cfg;
+    }
+
+    function paginaActual() {
+        try { return decodeURIComponent(location.pathname.split('/').pop()) || 'cabana-interior.html'; } catch (e) { return 'cabana-interior.html'; }
+    }
+
+    async function iniciarEscena(cfg) {
+        if (!partida) { partida = partidaNueva(); }
+        partida.pagina = cfg.archivo || paginaActual();
+        guardar();
+        escenaActual = normalizar(cfg);
+        document.title = 'Horror Way · ' + (cfg.titulo || cfg.vistas[cfg.vistaInicial].titulo || '');
+        construirInterfaz();
+        Corazon.iniciar();
+        pintarMochila();
+        if (cfg.musica || cfg.musicaAlternativa) Musica.iniciar(cfg.musica, { volumen: cfg.volumenMusica, alternativa: cfg.musicaAlternativa });
+        if (cfg.ambiente) ambiente = Sonido.bucle(cfg.ambiente, { volumen: 0.8 });
+        ocupado = true;
+        document.body.classList.add('hw-ocupado');
+        await cambiarVista(escenaActual.vistaInicial, true);
+        ocupado = false;
+        document.body.classList.remove('hw-ocupado');
+        refrescarZonas();
+    }
+
+    /* =================================================================
+       PORTADA (HorrorWay.html)
+       ================================================================= */
+    async function iniciarPortada(cfg) {
+        construirInterfaz();
+        document.body.classList.add('hw-sin-hud', 'hw-portada-activa', 'hw-ocupado');
+        escenaActual = normalizar({ id: 'portada', vistas: { titulo: { zonas: [] } } });
+        vistaActual = escenaActual.vistas.titulo;
+        UI.volver.hidden = true;
+        UI.velo.style.setProperty('--oscuridad', 0.45);
+
+        const inicio = crear('div', '', document.body,
+            '<div class="hw-cargando">Cargando misterio...</div>' +
+            '<div class="hw-pista">(Haz clic para iniciar el viaje)<small>Se recomienda jugar con auriculares y con la luz apagada.</small></div>');
+        inicio.id = 'hw-inicio';
+        const fondoListo = cargarFondo(cfg.fondoTitulo);
+        await esperar(1200);
+        inicio.classList.add('hw-listo');
+        await new Promise((res) => inicio.addEventListener('click', res, { once: true }));
+        await fondoListo;
+
+        Musica.iniciar(cfg.musica, { volumen: 0.3, fundido: 2500 });
+        inicio.style.opacity = '0';
+        setTimeout(() => inicio.remove(), 1000);
+
+        // Pantalla de título
+        const portada = crear('div', '', document.body);
+        portada.id = 'hw-portada';
+        crear('div', 'hw-titulo-juego', portada).textContent = 'Horror Way';
+        const menu = crear('div', 'hw-menu-portada', portada);
+        const btnNueva = crear('button', 'hw-boton-portada', menu, 'Entrar en la oscuridad');
+        let btnSeguir = null;
+        if (partida) btnSeguir = crear('button', 'hw-boton-portada hw-secundario', menu, 'Continuar partida');
+        const fin = finalesConseguidos();
+        const total = Object.keys(D.FINALES).length;
+        if (fin.length) crear('div', 'hw-finales-portada', menu).textContent = 'Finales descubiertos: ' + fin.length + ' / ' + total +
+            ' · ' + fin.map((k) => D.FINALES[k] ? D.FINALES[k].titulo : k).join(' · ');
+
+        UI.negro.style.opacity = '0';
+        portada.classList.add('hw-visible');
+
+        const eleccion = await new Promise((res) => {
+            let confirmar = false;
+            btnNueva.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (partida && !confirmar) {
+                    confirmar = true;
+                    btnNueva.textContent = '¿Empezar de cero? Se borrará tu partida';
+                    setTimeout(() => { confirmar = false; btnNueva.textContent = 'Entrar en la oscuridad'; }, 4000);
+                    return;
+                }
+                res('nueva');
+            });
+            if (btnSeguir) btnSeguir.addEventListener('click', (e) => { e.stopPropagation(); res('seguir'); });
+        });
+
+        portada.classList.add('hw-salida');
+        if (eleccion === 'seguir') { await esperar(600); await irA(partida.pagina || 'cabana-interior.html'); return; }
+
+        partida = partidaNueva();
+        guardar();
+        await esperar(1000);
+        portada.remove();
+
+        // Introducción (bosque → camino → cabaña)
+        for (let i = 0; i < cfg.intro.length; i++) {
+            const parte = cfg.intro[i];
+            UI.negro.style.opacity = '1';
+            await esperar(1100);
+            await cargarFondo(parte.fondo);
+            UI.escenario.style.transition = 'none';
+            zoom(1.12, null);
+            void UI.escenario.offsetWidth;
+            UI.escenario.style.transition = 'transform 9s ease-out, filter 1.4s ease';
+            zoom(1, null);
+            UI.negro.style.opacity = '0';
+            if (parte.volumen != null) Musica.volumen(parte.volumen, 2500);
+            await esperar(1300);
+            for (const t of parte.textos) await Dialogo.decir(t, { estilo: 'monologo' });
+            Dialogo.ocultar();
+        }
+        UI.escenario.style.transition = '';
+        await irA(cfg.destino);
+    }
+
+    /* =================================================================
+       EXPORTAR
+       ================================================================= */
+    window.HW = {
+        escena(cfg) { listo(() => iniciarEscena(cfg)); },
+        portada(cfg) { listo(() => iniciarPortada(cfg)); },
+        // Para depurar desde la consola del navegador:
+        get partida() { return partida; },
+        reiniciar() { almacen.borrar(CLAVE_PARTIDA); location.href = PORTADA; },
+        borrarTodo() { almacen.borrar(CLAVE_PARTIDA); almacen.borrar(CLAVE_FINALES); location.href = PORTADA; }
+    };
+})();

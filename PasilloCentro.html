@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · Pasillo central</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 2 · PASILLO CENTRAL  (puertas: cocina y sótano)
+       ================================================================= */
+    HW.escena({
+        id: 'pasilloCentro',
+        titulo: 'Pasillo central',
+        fondo: 'images/PasilloCentro.jpg',
+        oscuridad: 0.3,
+        musica: 'audio/PasilloCentro.mp3',
+        colorLuz: '255, 215, 0',
+        volver: { destino: 'cabana-interior.html', texto: 'Volver al salón' },
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                await j.decir('Este pasillo es estrecho y el aire es más frío aquí. Hay dos puertas: una a la derecha y otra al fondo.');
+                await j.decir('Siento una presencia en la oscuridad del fondo... Concéntrate. Primero, las puertas.');
+            } else if (j.flag('sotano_superado') && !j.flag('aviso_tras_sotano')) {
+                j.marcar('aviso_tras_sotano');
+                await j.decir('Me tiemblan las piernas. Tengo que alejarme de esa puerta.');
+                await j.decir('La llave del ático... La trampilla del piso de arriba.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'cocina', nombre: 'Puerta de la cocina', tipo: 'puerta', forma: 'puerta',
+                cerrada: (j) => !j.tiene('llave_cocina') && !j.flag('cocina_abierta'), textoCerrada: 'Cerrada con llave',
+                x: 76, y: 10, w: 9, h: 74, marca: { y: 52 },
+                async accion(j) {
+                    if (j.flag('cocina_abierta')) { await j.ir('Cocina.html'); return; }
+                    if (j.tiene('llave_cocina')) {
+                        j.sonido('llave');
+                        j.marcar('cocina_abierta');
+                        await j.decir('La llave antigua gira con dificultad... La puerta de la cocina cede.');
+                        await j.ir('Cocina.html');
+                        return;
+                    }
+                    j.sonido('cerrada', { volumen: 0.6 });
+                    await j.decir('La puerta de la cocina está cerrada con llave. La cerradura es antigua; la llave tiene que estar en algún sitio de la casa.');
+                    if (!j.flag('temblor')) await j.decir('Quizá en el piso de arriba.');
+                }
+            },
+            {
+                id: 'sotano', nombre: 'Puerta del sótano', tipo: 'bajar', forma: 'arco',
+                cerrada: (j) => !j.tiene('llave_sotano') && !j.flag('sotano_superado'), textoCerrada: 'Candado',
+                pista: (j) => (j.flag('sotano_superado') ? 'No pienso volver' : 'Bajar'),
+                x: 55, y: 28, w: 10, h: 34, marca: { y: 55 },
+                async accion(j) {
+                    if (j.flag('sotano_superado')) {
+                        await j.decir('No. No pienso volver a bajar ahí.');
+                        return;
+                    }
+                    if (j.tiene('llave_sotano')) {
+                        j.sonido('llave');
+                        j.corazon(95);
+                        await j.decir('La llave del sótano. El candado se abre con un crujido de óxido.');
+                        await j.murmullo('Respira. Solo es un sótano.');
+                        await j.ir('Sotano.html');
+                        return;
+                    }
+                    j.sonido('cerrada', { volumen: 0.6 });
+                    j.corazon(j.ritmo + 6);
+                    await j.decir('Un candado enorme y oxidado cierra la puerta del fondo. Por debajo sale un frío que no es normal.');
+                    await j.decir('Necesitaré una llave específica para el sótano.');
+                }
+            }
+        ]
+    });
+    </script>
+</body>
+</html>

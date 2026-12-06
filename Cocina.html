@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · La cocina</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 6 · LA COCINA  (NUEVA)  · diario quemado + llave del sótano
+       Imagen: images/Cocina.jpg.
+       ================================================================= */
+    HW.escena({
+        id: 'cocina',
+        titulo: 'La cocina',
+        fondo: 'images/Cocina.jpg',
+        oscuridad: 0.25,
+        musica: 'audio/BackgroundMusic.mp3',
+        colorLuz: '0, 230, 230',
+        volver: { destino: 'PasilloCentro.html', texto: 'Volver al pasillo' },
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                await j.decir('La cocina. Cables colgando del techo, escombros por todas partes... y un olor a quemado que no tiene sentido después de tantos años.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'diario', nombre: 'Cuaderno quemado', tipo: 'examinar',
+                x: 15, y: 53, w: 15, h: 11,
+                async accion(j) {
+                    if (j.flag('diario_leido')) {
+                        await j.decir('Ceniza y papel quemado. Ya no queda nada que leer.');
+                        return;
+                    }
+                    await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Todavía desprende calor.)');
+                    await j.leerNota('diario');
+                    j.marcar('diario_leido');
+                    await j.decir('El diario... destrozado. Parece que alguien no quería que se leyera. No hay nada que salvar aquí.');
+                    await j.decir('Pero... entre las tapas chamuscadas hay algo metálico.');
+                    j.dar('llave_sotano');
+                    j.corazon(j.ritmo + 10);
+                    await j.decir('La llave del sótano.');
+                }
+            },
+            {
+                id: 'mueble', nombre: 'Mueble de cocina', tipo: 'examinar', pista: 'Abrir',
+                x: 5, y: 66, w: 25, h: 21,
+                async accion(j) {
+                    await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
+                    await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto.');
+                }
+            },
+            {
+                id: 'ventana', nombre: 'Ventana', tipo: 'examinar',
+                x: 40, y: 26, w: 13, h: 16,
+                async accion(j) {
+                    await j.decir('Fuera, la niebla se pega al cristal.');
+                    j.corazon(j.ritmo + 12);
+                    await j.decir('En el vidrio hay una marca de mano. Pequeña.');
+                    await j.murmullo('Está por fuera.');
+                }
+            }
+        ]
+    });
+    </script>
+</body>
+</html>

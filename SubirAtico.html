@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · La escalera del ático</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 8 · LA ESCALERA DEL ÁTICO  (trampilla con candado)
+       ================================================================= */
+    HW.escena({
+        id: 'subirAtico',
+        titulo: 'La escalera del ático',
+        fondo: 'images/EscaleraHaciaAtico.jpg',
+        oscuridad: 0.3,
+        musica: 'audio/BackgroundMusic.mp3',
+        colorLuz: '255, 215, 0',
+        volver: { destino: 'PasilloArriba.html', texto: 'Volver al pasillo' },
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                await j.decir('El hueco de la escalera es estrecho y sin luz. Una sensación de ahogo.');
+                await j.decir('Arriba hay una trampilla. El silencio aquí es demasiado denso.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'trampilla', nombre: 'Trampilla del ático', tipo: 'subir',
+                cerrada: (j) => !j.tiene('llave_atico') && !j.flag('atico_abierto'), textoCerrada: 'Candado',
+                x: 49, y: 8, w: 17, h: 20, marca: { y: 55 },
+                async accion(j) {
+                    if (j.flag('atico_abierto')) {
+                        j.sonido('escaleraAtico');
+                        await j.ir('Atico.html');
+                        return;
+                    }
+                    if (j.tiene('llave_atico')) {
+                        j.sonido('llave');
+                        j.marcar('atico_abierto');
+                        await j.decir('La llave del ático encaja en el candado de la trampilla.');
+                        j.sonido('escaleraAtico');
+                        await j.decir('Una ráfaga de aire frío baja desde arriba... con olor a polvo y a flores secas.');
+                        await j.ir('Atico.html');
+                        return;
+                    }
+                    j.sonido('cerrada', { volumen: 0.6 });
+                    await j.decir('La trampilla está cerrada con un candado. Sin la llave, no hay forma de subir.');
+                }
+            },
+            {
+                id: 'figura', nombre: 'Figura blanca', tipo: 'examinar',
+                x: 67, y: 22, w: 23, h: 58,
+                async accion(j) {
+                    if (j.flag('figura_vista')) {
+                        await j.decir('No pienso volver a mirar hacia allí.');
+                        return;
+                    }
+                    j.marcar('figura_vista');
+                    await j.decir('Al fondo hay una figura blanca. Inmóvil.');
+                    j.corazon(j.ritmo + 15, 4000);
+                    await j.decir('...Es una sábana. Una sábana vieja colgada del techo. Solo eso.');
+                    await j.murmullo('Una sábana no tiene forma de vestido.');
+                }
+            }
+            // Para bajar se usa el botón "Volver al pasillo"
+        ]
+    });
+    </script>
+</body>
+</html>

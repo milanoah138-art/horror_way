@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · El jardín</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 10 · EL JARDÍN Y EL CEMENTERIO  (3 vistas en la misma página)
+       jardín (vela) → entrada del cementerio (verja) → cementerio (tumba)
+       Música: Susurros_Cementerio.mp3 (sigue sonando entre las tres vistas)
+       ================================================================= */
+    HW.escena({
+        id: 'jardin',
+        titulo: 'El jardín',
+        musica: 'audio/Susurros_Cementerio.mp3',
+        volumenMusica: 0.4,
+        vistaInicial: 'jardin',
+
+        vistas: {
+            jardin: {
+                titulo: 'El jardín',
+                fondo: 'images/Jardin.jpg',
+                colorLuz: '255, 180, 80',
+                volver: { destino: 'cabana-interior.html', texto: 'Volver a la cabaña' },
+                async alEntrar(j) {
+                    if (j.primeraVisita) {
+                        j.base(90);
+                        await j.decir('El jardín está cubierto de maleza. Hace un frío que se mete en los huesos.');
+                        await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                    }
+                },
+                zonas: [
+                    {
+                        id: 'vela', nombre: 'Vela', tipo: 'camino', pista: 'Seguir las velas',
+                        x: 48, y: 40, w: 9, h: 15, marca: { y: 30 },
+                        async accion(j) {
+                            if (!j.flag('vela')) {
+                                j.marcar('vela');
+                                await j.decir('La cera todavía está caliente.');
+                                await j.decir('Detrás del arco hay otra vela... y otra. Forman un camino que se adentra en el bosque.');
+                            }
+                            await j.vista('entrada');
+                        }
+                    }
+                ]
+            },
+
+            entrada: {
+                titulo: 'La entrada del cementerio',
+                fondo: 'images/EntradaCementerio.jpg',
+                colorLuz: '220, 50, 50',
+                volver: { destino: 'vista:jardin', texto: 'Volver al jardín' },
+                async alEntrar(j) {
+                    if (j.primeraVisita) {
+                        await j.decir('Una verja oxidada. Detrás, un cementerio pequeño, escondido entre los árboles.');
+                        await j.decir('«El cementerio es el único camino, la única salida».');
+                    }
+                },
+                zonas: [
+                    {
+                        id: 'farol', nombre: 'Farol', tipo: 'examinar',
+                        x: 8, y: 4, w: 18, h: 46, marca: { y: 45 },
+                        async accion(j) {
+                            await j.decir('Un farol cubierto de telarañas. La llama tiembla...');
+                            await j.decir('...aunque no sopla nada de viento.');
+                        }
+                    },
+                    {
+                        id: 'verja', nombre: 'Verja del cementerio', tipo: 'camino', pista: 'Entrar', forma: 'arco',
+                        x: 53, y: 24, w: 23, h: 62,
+                        async accion(j) {
+                            j.sonido('puerta');
+                            await j.vista('cementerio');
+                        }
+                    }
+                ]
+            },
+
+            cementerio: {
+                titulo: 'El cementerio',
+                fondo: 'images/Cementerio.jpg',
+                colorLuz: '160, 120, 230',
+                volver: { destino: 'vista:entrada', texto: 'Volver' },
+                async alEntrar(j) {
+                    if (j.primeraVisita) {
+                        j.base(95);
+                        await j.decir('Lápidas torcidas, nombres borrados por el tiempo...');
+                        await j.decir('Todas menos una.');
+                    }
+                },
+                zonas: [
+                    {
+                        id: 'tumba', nombre: 'La tumba', tipo: 'examinar', pista: 'Acercarse',
+                        x: 43, y: 22, w: 15, h: 47, marca: { y: 55 },
+                        async accion(j) {
+                            await j.decir('Algo me dice que, si me acerco a esa tumba, ya no habrá vuelta atrás.');
+                            if (!j.tiene('puppet') && !j.tiene('muneca') && j.flag('hueco_visto')) {
+                                await j.murmullo('A la caja de música le sigue faltando algo...');
+                            }
+                            const r = await j.elegir('', [
+                                { texto: 'Acercarme a la tumba', valor: 'si' },
+                                { texto: 'Todavía no', valor: 'no' }
+                            ]);
+                            if (r === 'si') await j.ir('TumbaMisteriosa.html');
+                        }
+                    }
+                ]
+            }
+        }
+    });
+    </script>
+</body>
+</html>

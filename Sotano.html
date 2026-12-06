@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · El sótano</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 7 · EL SÓTANO  (NUEVA)
+       Página 2 → PORTAZO → Sombra 1 → Sombra 2 → silencio → Página 3 +
+       llave del ático → la puerta se abre sola.
+       Se juega con la linterna: solo se ve lo que ilumina el cursor.
+       Imagen: images/Sotano.jpg.
+       ================================================================= */
+    HW.escena({
+        id: 'sotano',
+        titulo: 'El sótano',
+        fondo: 'images/Sotano.jpg',
+        oscuridad: 0.15,
+        linterna: true,
+        musica: 'audio/BackgroundMusic.mp3',
+        volumenMusica: 0.18,
+        ambiente: 'ambiente',          // zumbido grave generado por el navegador
+        colorLuz: '255, 200, 120',
+        volver: null,                  // aquí se sale por las escaleras
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                j.base(82);
+                j.corazon(92);
+                await j.accion('(Bajo los escalones. Cada uno cruje bajo mis pies.)');
+                await j.decir('Es aún peor de lo que imaginaba. Solo veo lo que alcanza la linterna.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'estanteria', nombre: 'Estantería', tipo: 'examinar',
+                x: 59, y: 35, w: 10, h: 32,
+                async accion(j) {
+                    if (j.flag('portazo')) {
+                        await j.decir('Tarros rotos y frascos sin etiqueta. No pienso tocar nada más.');
+                        return;
+                    }
+                    await j.accion('(Entre tarros rotos y frascos sin etiqueta hay una hoja doblada.)');
+                    await j.leerNota('pagina2');
+                    j.marcar('portazo');
+
+                    // PORTAZO
+                    j.corazon(138, 6000);
+                    await j.efecto('portazo');
+                    await j.accion('(Arriba, la puerta del sótano se cierra de un golpe.)');
+                    await j.accion('(Subo corriendo e intento abrirla.)');
+                    j.sonido('cerrada');
+                    await j.decir('¡No, no! ¡La puerta! ¡Está cerrada! ¡No puedo...!');
+
+                    // JUMPSCARE 1: sombra tenue y alargada que se acerca
+                    await j.accion('(Volteo hacia las escaleras.)');
+                    j.ocultar();
+                    j.corazon(160, 6000);
+                    await j.sombra('tenue', { desde: 22 });
+                    await j.decir('¡Agh! ¡Aléjate de mí!');
+
+                    // JUMPSCARE 2: sombra grande con ojos rojos
+                    await j.accion('(La sombra se desvanece. Me obligo a darme la vuelta.)');
+                    j.ocultar();
+                    await j.esperar(500);
+                    j.corazon(176, 7000);
+                    await j.sombra('grande');
+
+                    // SILENCIO: 2 segundos sin sonido de fondo
+                    j.musica.parar(150);
+                    await j.esperar(600);
+                    await j.decir('......', { auto: 2000 });
+                    await j.murmullo('No puede ser real. No es real. Es la oscuridad, el pánico. Solo es... la casa.');
+                    j.musica.reanudar(4000);
+                    j.marcar('sombras_vistas');
+                    await j.accion('(Donde estaba la sombra, algo brilla en el suelo.)');
+                }
+            },
+            {
+                id: 'suelo', nombre: 'Algo en el suelo', brillo: true, tipo: 'objeto',
+                x: 44, y: 72, w: 8, h: 7,
+                si: (j) => j.flag('sombras_vistas') && !j.flag('pagina3'),
+                async accion(j) {
+                    await j.leerNota('pagina3');
+                    j.marcar('pagina3');
+                    j.dar('llave_atico');
+                    await j.decir('Una llave... la del ático, según la etiqueta.');
+                    await j.decir('¿El cementerio? ¿Un conjuro? ¿Qué demonios hicieron en esta casa?');
+                    await j.decir('«La niña se ha ido»... La nota de la muñeca. La escribió una niña.');
+                }
+            },
+            {
+                id: 'circulo', nombre: 'Marcas en el suelo', tipo: 'examinar', forma: 'elipse',
+                x: 30, y: 80, w: 34, h: 16,
+                async accion(j) {
+                    await j.decir('Un círculo pintado en el suelo, velas derretidas y símbolos que no reconozco.');
+                    j.corazon(j.ritmo + 6);
+                    await j.decir('Y unas marcas de arrastre que salen del círculo... hacia el rincón más oscuro.');
+                }
+            },
+            {
+                id: 'escaleras', nombre: 'Escaleras', tipo: 'subir',
+                cerrada: (j) => j.flag('portazo') && !j.flag('pagina3'), textoCerrada: 'La puerta está cerrada',
+                x: 11, y: 46, w: 20, h: 44, marca: { x: 50, y: 42 },
+                async accion(j) {
+                    if (!j.flag('portazo')) {
+                        await j.decir('Podría volver arriba... pero si he bajado hasta aquí, que sea por algo.');
+                        const r = await j.elegir('', [
+                            { texto: 'Seguir buscando', valor: 'quedarse' },
+                            { texto: 'Subir al pasillo', valor: 'subir' }
+                        ]);
+                        if (r === 'subir') await j.ir('PasilloCentro.html');
+                        return;
+                    }
+                    if (!j.flag('pagina3')) {
+                        j.sonido('cerrada');
+                        await j.decir('La puerta sigue cerrada. No puedo salir... todavía.');
+                        return;
+                    }
+                    await j.accion('(Subo las escaleras. Antes de llegar arriba, la puerta del sótano se abre sola. Despacio.)');
+                    j.sonido('puerta');
+                    j.corazon(112);
+                    await j.decir('Se abrió. Gracias a... lo que sea. Mejor salir de aquí.');
+                    j.marcar('sotano_superado');
+                    j.base(84);
+                    await j.ir('PasilloCentro.html');
+                }
+            }
+        ]
+    });
+    </script>
+</body>
+</html>

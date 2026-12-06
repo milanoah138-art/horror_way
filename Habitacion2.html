@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · La segunda habitación</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 5 · LA SEGUNDA HABITACIÓN  (muñeca + Hoja rasgada = Página 1)
+       Imagen: una muñeca tirada en el suelo, bajo la luz de la luna.
+       La muñeca tiene el puño cerrado: dentro está Puppet, la figurita de la
+       caja de música. Llevarla hasta la tumba desbloquea el final verdadero.
+       ================================================================= */
+    HW.escena({
+        id: 'habitacion2',
+        titulo: 'La segunda habitación',
+        fondo: 'images/Habitacion2.jpg',
+        oscuridad: 0.3,
+        musica: 'audio/BackgroundMusic.mp3',
+        colorLuz: '255, 120, 60',
+        volver: { destino: 'PasilloArriba.html', texto: 'Volver al pasillo' },
+
+        async alEntrar(j) {
+            j.sonido('puertaHabitacion2', { volumen: 0.6 });
+            if (j.primeraVisita) {
+                await j.decir('No hay nada vivo aquí... pero me siento observado.');
+                await j.decir('Una muñeca tirada en el suelo, bajo la luz de la luna. Es lo único de la habitación que no tiene polvo.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'muneca', nombre: 'Muñeca', tipo: 'objeto', pista: 'Examinar',
+                x: 18, y: 65, w: 34, h: 23, marca: { x: 40, y: 40 },
+                async accion(j) {
+                    if (j.tiene('muneca') || j.tiene('puppet')) {
+                        await j.decir('La muñeca sigue mirando al techo. Ahora tiene la mano abierta.');
+                        return;
+                    }
+                    if (!j.flag('pagina1')) {
+                        j.marcar('muneca_vista');
+                        // Se escucha la caja de música muy débil y se corta de golpe
+                        const caja = j.bucle('cajaMusica', { volumen: 0.14 });
+                        j.corazon(98);
+                        await j.accion('(Al acercarme, suena una caja de música. Muy débil. Muy cerca.)');
+                        await j.esperar(1200);
+                        caja.parar(0);
+                        j.corazon(106);
+                        await j.esperar(600);
+                        await j.accion('(Se detiene de golpe. De entre la ropa de la muñeca asoma una hoja rasgada.)');
+                        await j.leerNota('pagina1');
+                        j.marcar('pagina1');
+                        await j.decir('Una nota de un niño... ¿«Puppet»? ¿Una sombra?');
+                        await j.decir('Esto no parece un diario cualquiera. Parece el relato de algo más. Quizá esas «leyendas» no eran tan estúpidas.');
+                        await j.decir('Tengo que encontrar el resto.');
+                        await j.decir('La muñeca tiene el puño cerrado. Muy apretado. Como si escondiera algo.');
+                    } else {
+                        await j.decir('La muñeca sigue ahí, con la cabeza girada hacia mí. Y el puño cerrado.');
+                    }
+                    const r = await j.elegir('¿Qué hago?', [
+                        { texto: 'Abrirle la mano', valor: 'abrir' },
+                        { texto: 'Dejarla tranquila', valor: 'dejar' }
+                    ]);
+                    if (r === 'abrir') {
+                        await j.accion('(Le abro los dedos, uno a uno. Están fríos.)');
+                        await j.decir('Una figurita de madera, diminuta. Una bailarina con los brazos levantados.');
+                        if (j.flag('hueco_visto')) {
+                            j.dar('puppet');
+                            await j.decir('Es del tamaño exacto del hueco de la caja de música. Es Puppet. Tiene que serlo.');
+                        } else {
+                            j.dar('muneca');
+                            await j.decir('No sé por qué, pero no quiero dejarla aquí.');
+                        }
+                    } else {
+                        await j.decir('Mejor no tocar nada más. Que se quede donde está.');
+                    }
+                }
+            },
+            {
+                id: 'ventana', nombre: 'Ventana', tipo: 'examinar',
+                x: 60, y: 2, w: 27, h: 34, marca: { y: 62 },
+                async accion(j) {
+                    await j.decir('Luna llena. Los árboles se recortan contra el cielo como dedos.');
+                    j.corazon(j.ritmo + 6);
+                    await j.decir('Por un momento me pareció ver a alguien entre ellos. Alguien pequeño.');
+                }
+            },
+            {
+                id: 'pared', nombre: 'Pared', tipo: 'examinar',
+                x: 3, y: 15, w: 25, h: 40,
+                async accion(j) {
+                    await j.decir('La pared está llena de arañazos. Pequeños. Como de uñas de niño.');
+                    await j.decir('Todos a la misma altura... la de una niña de unos ocho años.');
+                }
+            }
+            // Para salir se usa el botón "Volver al pasillo" (en la imagen no se ve la puerta)
+        ]
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+HORROR WAY · VERSIÓN CORREGIDA
+==============================
+
+El guion completo y corregido (escenas, diálogos, finales y lista de
+recursos) está en Guion_HorrorWay_corregido.docx, con el mismo formato de
+tablas que tu guion original.
+
+
+1. CÓMO INSTALARLO
+------------------
+
+1) Haz una copia de seguridad de tu carpeta del proyecto.
+
+2) Copia TODO el contenido de esta carpeta dentro de tu proyecto, al lado
+   de tu carpeta audio/. Acepta reemplazar los HTML antiguos.
+
+3) SUSTITUYE tu carpeta images/ por la de aquí. Son tus mismas imágenes,
+   pero preparadas para la web:
+     · Reducidas a 1920 píxeles de ancho: pasan de 126 MB a unos 4 MB en
+       total. Antes, solo EntradaCementerio.jpg pesaba 30 MB y tardaba
+       mucho en cargar.
+     · Con nombres sin tildes ni ñ, porque esas letras se estropean al
+       comprimir o subir archivos (por eso tu «cabaña-interior.html» llegó
+       como «caba#U00f1a-interior.html»).
+   Guarda tus originales en otra carpeta por si quieres retocarlas.
+
+     Tu archivo              Ahora se llama
+     Cabaña.jpg              Cabana.jpg
+     Cabaña2.jpg             Cabana2.jpg
+     InteriorCabaña.jpg      InteriorCabana.jpg
+     Habitación.jpg          Habitacion1.jpg
+     Habitación2.jpg         Habitacion2.jpg
+     Sótano.jpg              Sotano.jpg
+     Jardín.jpg              Jardin.jpg
+     Ático.jpg               Atico.jpg
+     (el resto mantiene su nombre)
+
+   Si algún día cambias una imagen, guárdala con el mismo nombre y, a ser
+   posible, a 1920 píxeles de ancho.
+
+   Tiene que quedar así:
+
+     TuProyecto/
+       HorrorWay.html            ← se abre este para jugar
+       cabana-interior.html      (el salón; antes «cabaña-interior.html»)
+       PasilloCentro.html
+       PasilloArriba.html
+       Habitacion1.html
+       Habitacion2.html
+       Cocina.html               (nuevo)
+       Sotano.html               (nuevo)
+       SubirAtico.html
+       Atico.html
+       Jardin.html
+       TumbaMisteriosa.html      (nuevo)
+       css/horrorway.css         (nuevo: todos los estilos)
+       js/datos.js               (nuevo: textos de objetos, notas y finales)
+       js/motor.js               (nuevo: el motor del juego)
+       images/   (tus imágenes, optimizadas y con nombres sin tildes)
+       audio/    (tus sonidos)
+
+4) BORRA el archivo antiguo «cabaña-interior.html» (con ñ). Ahora el salón
+   se llama «cabana-interior.html», sin ñ.
+
+5) Opcional: si no tienes audio/Puppet_MusicBox.mp3 (lo nombra el guion),
+   el juego genera una nana propia. Lo mismo con los efectos nuevos
+   (portazo, llave, temblor, susurro, latido...). Si consigues un mp3 para
+   alguno, escribe su ruta en la lista SONIDOS de js/datos.js.
+
+
+2. CÓMO PROBARLO
+----------------
+
+· Abre HorrorWay.html con Chrome, Edge o Firefox.
+· Lo más fiable es usar un servidor local, porque algunos navegadores no
+  guardan la partida al abrir el archivo con doble clic:
+    - En Visual Studio Code: extensión «Live Server» → «Open with Live Server».
+    - O, desde la carpeta del proyecto: python -m http.server 8000
+      y después abre http://localhost:8000/HorrorWay.html
+· La partida se guarda sola al cambiar de sala. En la portada aparecen
+  «Continuar partida» y los finales descubiertos.
+· Para empezar de cero: en la portada, «Entrar en la oscuridad» (si hay
+  una partida guardada, pregunta antes de borrarla).
+· El menú (☰) tiene el volumen, «Mostrar siempre los marcadores» y
+  «Guardar y salir al título».
+· En el móvil se juega en horizontal: en vertical aparece un aviso para
+  girarlo.
+
+Controles:
+  Clic / Espacio / Intro  avanzar el texto
+  1, 2, 3                 elegir una opción
+  E                       mostrar todas las zonas interactivas (botón del ojo)
+  I                       abrir la mochila (objetos y diario)
+  Esc                     cerrar paneles
+
+
+3. ZONAS Y MARCADORES
+---------------------
+
+Cada zona en la que se puede hacer clic está colocada encima de lo que
+representa en tu imagen (puertas, escaleras, baúles, la muñeca...).
+
+Cómo se ven:
+  · Un marcador: un aro de luz con un icono que dice qué es (puerta,
+    escaleras, avanzar, examinar u objeto). Si está cerrada, un candado.
+  · Las zonas que todavía no has tocado tienen una onda que se expande.
+  · Al pasar el cursor, la luz sigue la forma de la puerta o del objeto y
+    aparece un rótulo con el nombre y la acción («Entrar», «Examinar»,
+    «Cerrada con llave»...).
+  · La tecla E (o el ojo) muestra todos los rótulos a la vez.
+  · Durante los diálogos los marcadores se esconden.
+
+En el HTML de cada sala, cada zona tiene estas opciones:
+  x, y, w, h     posición y tamaño en % de la imagen
+  tipo           'puerta', 'camino', 'subir', 'bajar', 'examinar' u 'objeto'
+  forma          'puerta', 'arco' o 'elipse' (la forma de la luz)
+  marca          dónde va el marcador dentro de la zona, en %; por ejemplo
+                 { x: 50, y: 40 } (por defecto, el centro)
+  cerrada        cuándo sale el candado; por ejemplo
+                 (j) => !j.tiene('llave_cocina')
+  textoCerrada   el texto del rótulo cuando está cerrada
+  pista          el texto de la acción, si no quieres el de por defecto
+
+Para mover una zona (modo editor):
+  1) Abre la página añadiendo ?editor al final de la dirección, por ejemplo:
+       http://localhost:8000/Habitacion2.html?editor
+  2) Arrastra cada zona para moverla y tira de la esquina para cambiar
+     su tamaño.
+  3) Pulsa «Copiar coordenadas» y pega los números x, y, w, h en la zona
+     correspondiente del HTML.
+  En Jardin.html hay botones para pasar por sus tres vistas.
+
+
+4. ERRORES QUE TENÍA EL PROYECTO Y CÓMO QUEDAN
+----------------------------------------------
+
+Errores que impedían terminar el juego:
+· Ninguna página añadía las llaves a la mochila, así que la cocina y el
+  sótano no se podían abrir nunca. Ahora cada llave está donde dice el
+  guion y abre su puerta.
+· Cocina.html, Sótano.html y TumbaMisteriosa.html no existían: los enlaces
+  llevaban a una página en blanco. Ahora están las tres.
+· El enlace del sótano apuntaba a «Sótano.html» y el salón se llamaba
+  «cabaña-interior.html». Las letras con tilde o ñ en los nombres de
+  archivo fallan en muchos servidores, así que ahora se llaman
+  Sotano.html y cabana-interior.html.
+· En el ático, el baúl izquierdo estaba cerrado sin forma de abrirlo y el
+  derecho vacío, al contrario que el guion. Ahora tienen la caja de música,
+  la página 4 y la llave del jardín.
+· La puerta del jardín pedía «Linterna (con pilas)», un objeto que no se
+  conseguía en ningún sitio, así que nunca se abría. Ahora se abre con la
+  llave del jardín, como dice el guion.
+· La trampilla del ático se abría sin llave. Ahora pide la llave del ático.
+· La muñeca de la habitación 2 no se podía tocar, así que faltaba la hoja
+  rasgada (página 1).
+
+Otros problemas:
+· Cada HTML repetía unas 800 líneas de estilos y código casi iguales.
+  Ahora todo está en css/ y js/, y cada sala solo tiene su guion: un
+  arreglo en el motor sirve para todas.
+· Al empezar una partida nueva solo se borraban las salas visitadas: la
+  mochila y el ritmo cardíaco seguían como en la partida anterior. Ahora
+  hay una sola partida guardada, con «Continuar partida» y un registro
+  de finales.
+· Los mensajes de las zonas desaparecían solos a los pocos segundos.
+  Ahora aparecen letra a letra en una caja de diálogo y avanzan cuando el
+  jugador quiere.
+· Los navegadores no dejan sonar música hasta que el jugador hace clic.
+  Ahora hay una pantalla «Cargando misterio...» que se pasa con un clic y
+  desbloquea el sonido desde el principio.
+· Las zonas mezclaban % de la ventana con tamaños fijos en píxeles, así
+  que se descolocaban en pantallas de otro tamaño. Ahora se colocan en %
+  de la imagen y siempre coinciden con ella.
+· Ni el temblor, ni el portazo, ni las sombras, ni los finales estaban
+  programados. Ahora sí, con sus sonidos.
+· Casi ninguna página estaba adaptada a pantallas pequeñas. Ahora la caja
+  de texto, los botones y las zonas se adaptan también al móvil.
+· Tus imágenes Habitación.jpg y Habitación2.jpg no tenían el nombre que
+  buscaba tu código (Habitacion1.jpg y Habitacion2.jpg), así que las
+  habitaciones salían sin fondo. Ahora los nombres coinciden.
+
+
+5. CÓMO CAMBIAR COSAS
+---------------------
+
+· Diálogos de una sala: en su HTML, dentro de HW.escena({...}).
+  j.decir('...') es el monólogo normal, j.accion('(...)') la acción entre
+  paréntesis, j.murmullo('...') el murmullo y j.voz('...') la voz de Elia.
+· Textos de objetos, notas y finales: js/datos.js.
+· Colores, tamaños y tipos de letra: css/horrorway.css.

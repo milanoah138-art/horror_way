@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · La tumba</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 11 · LA TUMBA  (FINAL)
+       Usa la imagen del cementerio, más cerca y más oscura.
+       Tres finales:
+         · Descanso (verdadero): devolver a Puppet  → hace falta la muñeca.
+         · La nana (normal):     abrir la caja de música sin Puppet.
+         · El precio (malo):     huir.
+       ================================================================= */
+
+    async function finalVerdadero(j) {
+        await j.accion('(Abro la caja de música y coloco a Puppet en el hueco. Encaja a la perfección.)');
+        const caja = j.bucle('cajaMusica', { volumen: 0.55 });
+        await j.accion('(La figura empieza a girar sola. La melodía suena limpia, entera, por primera vez en años.)');
+        j.corazon(122, 8000);
+        j.ocultar();
+        await j.sombra('calmar');
+        await j.decir('La sombra se detiene. Se encoge... Debajo de la oscuridad hay algo más. Alguien.');
+        j.ocultar();
+        await j.sombra('nina');
+        await j.voz('Puppet...', { quien: 'Elia', estilo: 'nina' });
+        await j.voz('Gracias.', { quien: 'Elia', estilo: 'nina' });
+        j.ocultar();
+        j.corazon(84, 10000);
+        j.base(75);
+        j.efecto('amanecer', { ms: 5000 });
+        await j.sombra('ocultar', { duracion: 4500 });
+        await j.decir('La primera luz del amanecer atraviesa los árboles. La sombra se deshace como humo... y Elia se va con ella. Tranquila.');
+        caja.parar(5000);
+        await j.efecto('negro', { ms: 2500 });
+        await j.decir('Salí del bosque al amanecer. Nunca le he contado a nadie lo que pasó en esa cabaña.');
+        await j.decir('Dicen que sigue en pie, al final de un camino que ya nadie encuentra. Pero ya no hay sombras en sus esquinas.');
+        await j.decir('Solo, a veces, cuando el viento sopla entre los árboles... se oye una nana.');
+        await j.final('verdadero');
+    }
+
+    async function finalNormal(j) {
+        await j.accion('(Abro la caja de música. La melodía suena entrecortada, torcida... como si le faltara algo.)');
+        const caja = j.bucle('cajaMusica', { volumen: 0.45, desafinada: true });
+        j.ocultar();
+        await j.sombra('calmar');
+        await j.decir('La sombra se detiene. Se balancea al ritmo de la música...');
+        j.ocultar();
+        await j.sombra('hundir');
+        await j.decir('...y se hunde despacio en la tierra. Funciona. La calma.');
+        await j.decir('¡Ahora! ¡Corre!');
+        caja.parar(800);
+        j.corazon(140, 4000);
+        await j.efecto('negro', { ms: 1500 });
+        await j.accion('(Corro entre los árboles sin mirar atrás, con la caja apretada contra el pecho.)');
+        await j.decir('Llegué a casa al amanecer. Dejé la caja de música en una estantería y me prometí no volver a abrirla.');
+        await j.decir('Esa noche, a las 3:10, empezó a sonar sola.');
+        const otra = j.bucle('cajaMusica', { volumen: 0.2, desafinada: true });
+        await j.esperar(2500);
+        otra.parar(0);
+        j.sonido('susurro');
+        await j.voz('¿Has visto a Puppet?');
+        await j.decir('En la esquina de mi habitación hay una sombra. Y cada noche está un poco más cerca.');
+        await j.final('normal');
+    }
+
+    async function finalMalo(j) {
+        await j.accion('(Doy media vuelta y corro hacia el bosque.)');
+        j.ocultar();
+        j.corazon(182, 8000);
+        j.efecto('sacudida');
+        await j.esperar(500);
+        await j.sombra('ataque');
+        await j.esperar(2500);
+        await j.decir('Encontraron mi coche tres días después, al borde del camino.');
+        await j.decir('La cabaña estaba vacía. La puerta principal, extrañamente abierta.');
+        await j.decir('Y en una esquina del salón... había una sombra nueva.');
+        await j.final('malo');
+    }
+
+    HW.escena({
+        id: 'tumba',
+        titulo: 'La tumba',
+        fondo: 'images/Cementerio.jpg',
+        acercar: true,
+        oscuridad: 0.5,
+        musica: 'audio/Susurros_Cementerio.mp3',
+        volumenMusica: 0.35,
+        ambiente: 'ambiente',
+        colorLuz: '160, 120, 230',
+        volver: null,
+        zonas: [],
+
+        async alEntrar(j) {
+            j.base(100);
+            j.corazon(104);
+            await j.decir('La lápida es pequeña. Demasiado pequeña.');
+            await j.decir('Alguien ha limpiado el musgo de las letras.');
+            await j.mostrar('lapida');
+            await j.decir('Elia... Era una niña. «Elia fue la primera».');
+
+            j.musica.parar(1500);
+            await j.esperar(1800);
+            j.sonido('susurro');
+            await j.esperar(700);
+            await j.voz('¿Has visto a Puppet?');
+            j.ocultar();
+            j.corazon(150, 8000);
+            j.sonido('boom', { volumen: 0.6 });
+            await j.sombra('acecho');
+            await j.decir('Está aquí. La sombra del sótano.');
+            await j.murmullo('Ella.');
+
+            const eleccion = await j.elegir('', [
+                { texto: 'Devolverle a Puppet', valor: 'puppet', si: j.tiene('puppet') || j.tiene('muneca') },
+                { texto: 'Abrir la caja de música', valor: 'caja' },
+                { texto: 'Huir hacia el bosque', valor: 'huir' }
+            ]);
+
+            if (eleccion === 'puppet') await finalVerdadero(j);
+            else if (eleccion === 'caja') await finalNormal(j);
+            else await finalMalo(j);
+        }
+    });
+    </script>
+</body>
+</html>

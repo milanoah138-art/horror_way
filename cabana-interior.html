@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horror Way · El salón</title>
+    <link rel="stylesheet" href="css/horrorway.css">
+</head>
+<body>
+    <noscript>Horror Way necesita JavaScript para funcionar.</noscript>
+
+    <script src="js/datos.js"></script>
+    <script src="js/motor.js"></script>
+    <script>
+    /* =================================================================
+       ESCENA 1 · EL SALÓN (antes cabaña-interior.html)
+       Zonas en % de la imagen: x, y = esquina superior izquierda; w, h = tamaño.
+       Para recolocarlas abre esta página con ?editor al final de la dirección.
+       ================================================================= */
+    HW.escena({
+        id: 'salon',
+        titulo: 'El salón',
+        fondo: 'images/InteriorCabana.jpg',
+        oscuridad: 0.45,
+        musica: 'audio/BackgroundMusic.mp3',
+        colorLuz: '255, 240, 220',
+
+        async alEntrar(j) {
+            if (j.primeraVisita) {
+                j.corazon(78);
+                await j.decir('Bien, estoy dentro. Como esperaba: oscuridad y polvo. No hay rastro de vida... salvo el mío.');
+                j.efecto('portazo', { volumen: 0.4 });
+                j.corazon(94);
+                await j.esperar(700);
+                await j.accion('(A mi espalda, la puerta principal se cierra de golpe.)');
+                await j.decir('La puerta principal estaba extrañamente abierta cuando llegué... y ahora se cerró sola. Está atascada.');
+                await j.decir('Será la corriente. Solo es una casa vieja.');
+                await j.decir('A la derecha, la puerta del jardín: parece sellada. Al fondo, un pasillo. A la izquierda, las escaleras al piso de arriba. Hay que explorar.');
+                await j.sistema('Pasa el cursor por la escena para descubrir zonas interactivas. Pulsa el ojo (o la tecla E) para verlas todas. En la mochila (tecla I) se guardan tus objetos y las hojas que encuentres.');
+            } else if (j.tiene('llave_jardin') && !j.flag('aviso_jardin')) {
+                j.marcar('aviso_jardin');
+                await j.decir('La llave del jardín pesa en mi bolsillo. Solo queda una puerta por abrir.');
+            }
+        },
+
+        zonas: [
+            {
+                id: 'pasillo', nombre: 'Pasillo del fondo', tipo: 'camino', forma: 'puerta',
+                x: 44, y: 46, w: 10.5, h: 31, marca: { y: 45 },
+                accion: (j) => j.ir('PasilloCentro.html')
+            },
+            {
+                id: 'escaleras', nombre: 'Escaleras al piso de arriba', tipo: 'subir',
+                x: 15, y: 35, w: 23, h: 50, marca: { x: 58, y: 42 },
+                accion: (j) => j.ir('PasilloArriba.html')
+            },
+            {
+                id: 'jardin', nombre: 'Puerta del jardín', tipo: 'puerta', forma: 'arco',
+                cerrada: (j) => !j.tiene('llave_jardin'), textoCerrada: 'Cerrada con llave',
+                x: 83, y: 17, w: 14.5, h: 57, marca: { y: 58 },
+                async accion(j) {
+                    if (j.tiene('llave_jardin')) {
+                        j.sonido('llave');
+                        await j.decir('La llave del jardín encaja. Gira con un chasquido seco...');
+                        await j.ir('Jardin.html');
+                        return;
+                    }
+                    j.sonido('cerrada', { volumen: 0.6 });
+                    await j.decir('La puerta del jardín está cerrada con llave. Por la rendija entra un aire helado... y olor a tierra mojada.');
+                }
+            }
+        ]
+    });
+    </script>
+</body>
+</html>
