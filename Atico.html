@@ -19,7 +19,10 @@
     async function comprobarListo(j) {
         if (j.flag('caja_vista') && j.flag('pagina4') && !j.flag('listo_jardin')) {
             j.marcar('listo_jardin');
-            await j.decir('Tengo las llaves que necesito. Solo queda una cosa: el jardín.');
+            await j.decir('Tengo la llave del jardín. La tumba de Elia está ahí fuera.');
+            j.objetivo(j.tiene('puppet')
+                ? 'Ve al jardín: la puerta está en el salón.'
+                : 'Ve al jardín (puerta del salón). A la caja de música le falta algo...');
         }
     }
 
@@ -37,8 +40,8 @@
         async alEntrar(j) {
             if (j.primeraVisita) {
                 j.base(88);
-                await j.decir('El ático es un nido de sombras y trastos viejos. El aire está cargado de polvo y de recuerdos olvidados.');
-                await j.decir('Y esa música... Viene de alguno de esos baúles.');
+                await j.decir('Un nido de trastos y telarañas. El polvo flota en el aire como ceniza.');
+                await j.decir('Y esa música... Sale de uno de los baúles.');
             }
         },
 
@@ -52,22 +55,24 @@
                         return;
                     }
                     j.sonido('aticoInteraccion');
-                    await j.accion('(Levanto la tapa del primer baúl. Dentro hay una caja de música, abierta. La melodía sale de ella.)');
+                    await j.accion('(Levanto la tapa. Dentro hay una caja de música abierta, y la melodía sale de ella.)');
                     await j.mostrar('etiqueta');
-                    await j.decir('«Para Elia».');
+                    await j.decir('«Para Elia». E... de Elia. Así se llamaba.');
                     await j.decir('No tiene cuerda... y aun así suena.');
-                    await j.decir('En el centro hay un hueco vacío, con la forma de una figura pequeña. Como si faltara algo.');
+                    j.corazon(j.ritmo + 12, 4000);
+                    await j.accion('(Miro el móvil. Son las 3:10.)');
+                    await j.decir('En el centro hay un hueco vacío con la forma de una bailarina diminuta. Falta Puppet.');
                     j.marcar('hueco_visto');
                     if (j.tiene('muneca')) {
-                        await j.decir('Un momento... La figurita que tenía la muñeca en la mano.');
-                        await j.accion('(La saco de la mochila. Es del tamaño exacto del hueco.)');
+                        await j.decir('La figurita de la muñeca...');
+                        await j.accion('(La saco de la mochila. Encaja en el hueco a la perfección.)');
                         j.quitar('muneca');
                         j.dar('puppet');
-                        await j.decir('«Cuando la abrí, no estaba Puppet»... Es ella. La figurita es Puppet.');
-                        await j.decir('No la pondré todavía. Algo me dice que tiene que ser en el momento adecuado.');
+                        await j.decir('Es Puppet. Elia lo sacó de aquí... y la música se rompió.');
+                        await j.decir('No lo dejo todavía. Algo me dice que tiene que ser en el momento justo.');
                     } else {
-                        await j.decir('«Cuando la abrí, no estaba Puppet»... ¿Puppet era la figura de la caja?');
-                        if (j.flag('muneca_vista')) await j.decir('La muñeca de la otra habitación tenía el puño cerrado... ¿Y si escondía algo?');
+                        await j.decir('Puppet tiene que estar en algún sitio de la casa.');
+                        if (j.flag('muneca_vista')) await j.decir('La muñeca del cuarto de Elia tenía el puño cerrado... ¿Y si lo escondió ahí?');
                     }
                     j.dar('caja_musica');
                     j.marcar('caja_vista');
@@ -87,9 +92,9 @@
                     await j.leerNota('pagina4');
                     j.marcar('pagina4');
                     j.dar('llave_jardin');
-                    await j.decir('Elia... «Elia fue la primera». ¿Es el nombre de la caja?');
-                    await j.decir('¿La niña del diario se llamaba Elia?');
-                    await j.decir('Esto... esto es más que una simple casa abandonada.');
+                    await j.decir('«Elia fue la primera. No será la última.»');
+                    await j.decir('La única forma de acabar con esto es devolverle a Puppet.');
+                    await j.decir('Esto no es una casa abandonada. Es una trampa que lleva años esperando a alguien.');
                     await comprobarListo(j);
                 }
             },
@@ -108,7 +113,7 @@
                     j.corazon(120, 5000);
                     await j.sombra('rostro', { x: 63, y: 33 });
                     await j.decir('¡...!');
-                    await j.decir('Me pareció ver una cara pequeña al otro lado del cristal. No. Es mi reflejo. Tiene que serlo.');
+                    await j.decir('Una cara pequeña al otro lado del cristal. No... Es mi reflejo. Tiene que ser mi reflejo.');
                 }
             }
             // Para bajar se usa el botón "Bajar"

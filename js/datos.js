@@ -49,12 +49,12 @@
         muneca: {
             nombre: 'Figurita de madera',
             icono: ICONO.muneca, color: '#d8b899',
-            descripcion: 'Una bailarina de madera, diminuta, con los brazos levantados. La tenía la muñeca de la habitación de la niña en el puño.'
+            descripcion: 'Una bailarina de madera, diminuta, con los brazos levantados. La muñeca del cuarto de la niña la tenía escondida en el puño.'
         },
         puppet: {
             nombre: 'Puppet',
             icono: ICONO.muneca, color: '#f0cfa8',
-            descripcion: 'La figura que faltaba en la caja de música de Elia. «El objeto de la caja la calma. Úsalo en el final.»'
+            descripcion: 'La bailarina de la caja de música de Elia. «Solo la canción entera la calma.»'
         },
         llave_sotano: {
             nombre: 'Llave del sótano',
@@ -64,12 +64,12 @@
         llave_atico: {
             nombre: 'Llave del ático',
             icono: ICONO.llave, color: '#b0763a',
-            descripcion: 'Una llave pequeña y oxidada. La etiqueta dice «Ático». Estaba en el suelo del sótano, donde apareció la sombra.'
+            descripcion: 'Una llave pequeña y oxidada. La etiqueta dice «Ático». Estaba en el suelo del sótano, justo donde apareció la sombra.'
         },
         caja_musica: {
             nombre: 'Caja de música',
             icono: ICONO.caja, color: '#e0c38c',
-            descripcion: 'Una caja de música con una etiqueta: «Para Elia». En el centro hay un hueco vacío con forma de figura pequeña.'
+            descripcion: 'Una caja de música con una etiqueta: «Para Elia». Suena sola, sin cuerda. En el centro hay un hueco con la forma de una bailarina.'
         },
         llave_jardin: {
             nombre: 'Llave del jardín',
@@ -79,49 +79,71 @@
     };
 
     /* ---------- Hojas y carteles ----------
-       estilo: rasgada | adulta | quemada | etiqueta | lapida
+       estilo: rasgada | adulta | quemada | etiqueta | lapida | periodico
+       titular: (solo periódico) el titular grande de la noticia
        diario: true  -> se guarda en la pestaña «Diario» de la mochila      */
     const NOTAS = {
+        recorte: {
+            nombre: 'Recorte de periódico',
+            titulo: 'EL ECO DEL VALLE · Martes, 15 de noviembre de 1988',
+            titular: 'Desaparece una niña de ocho años en una cabaña del bosque',
+            lugar: 'El salón · cómoda',
+            estilo: 'periodico', diario: true,
+            texto: 'La pequeña E., de ocho años, desapareció en la madrugada del domingo de la casa familiar, ' +
+                   'una cabaña aislada en pleno bosque.\n\n' +
+                   'Sus padres aseguran que a las 3:10 les despertó la caja de música de su hija. ' +
+                   'Cuando entraron en su cuarto, la cama estaba vacía y la ventana, cerrada por dentro.\n\n' +
+                   'Las batidas de vecinos y de la Guardia Civil no han encontrado ningún rastro. ' +
+                   'La familia abandonó la vivienda al día siguiente y se desconoce su paradero.'
+        },
         pagina1: {
-            titulo: 'Hoja rasgada',
-            lugar: 'Página 1 · en la muñeca',
+            titulo: 'Hoja de un cuaderno',
+            lugar: 'Escrita por una niña · en la muñeca',
             estilo: 'rasgada', diario: true,
-            texto: 'Mamá dice que ya no debo ir al cuarto de arriba. Dice que ella sigue allí.\n\n' +
-                   'Ayer encontré mi cajita de música, pero cuando la abrí, no estaba Puppet... ' +
-                   'solo esa sombra en la esquina.\n\nTengo miedo de que me encuentre.',
+            texto: 'Ayer saqué a Puppet de mi cajita de música para que jugara con mi muñeca. ' +
+                   'Desde entonces la música suena rota.\n\n' +
+                   'Y por las noches hay una señora en el rincón de mi cuarto. Es muy alta y no tiene cara, ' +
+                   'pero sé que me mira.\n\n' +
+                   'Mamá dice que son pesadillas. Tengo miedo de que me encuentre.',
             firma: 'E.'
         },
         diario: {
             titulo: 'Diario quemado',
-            lugar: 'La cocina',
+            lugar: 'Escrito por la madre · la cocina',
             estilo: 'quemada', diario: true,
-            texto: '...no abras la caja... nunca, ni aunque...\n\n' +
-                   '...Puppet ya no baila. Ella se lo ha...\n\n' +
+            texto: '...la caja era de mi abuela. Me hizo prometer que nunca dejaría de sonar...\n\n' +
+                   '...Puppet ya no baila. Elia lo ha escondido y no quiere decirme dónde...\n\n' +
                    '...la señora del rincón no tiene cara...\n\n' +
-                   '...mamá dice que el precio...'
+                   '...otra vez a las 3:10. Siempre a las 3:10...\n\n' +
+                   '...la abuela decía que el precio...'
         },
         pagina2: {
-            titulo: 'Página 2',
+            titulo: 'Diario del padre · I',
             lugar: 'El sótano · estantería',
             estilo: 'adulta', diario: true,
-            texto: 'La encerramos abajo. El ritual fue incompleto.\n\n' +
+            texto: 'Lo hicimos anoche. La encerramos abajo, dentro del círculo, como decía el libro de la abuela. ' +
+                   'Pero el ritual quedó incompleto: sin Puppet la canción no está entera, y sin la canción ella no duerme.\n\n' +
                    'El precio siempre se paga.\n\n' +
-                   'El ático es la última cerradura. No dejen que vea la luz.'
+                   'He subido la caja al ático y he echado el candado. El ático es la última cerradura. ' +
+                   'No dejen que vea la luz.'
         },
         pagina3: {
-            titulo: 'Página 3',
+            titulo: 'Diario del padre · II',
             lugar: 'El sótano · suelo',
             estilo: 'adulta', diario: true,
-            texto: 'La niña se ha ido y el espíritu ha regresado.\n\n' +
+            texto: 'Elia se ha ido. A las 3:10 la caja sonó sola y, cuando llegamos a su cuarto, la cama estaba vacía.\n\n' +
+                   'Le hemos hecho una tumba en el cementerio de detrás del jardín, aunque esté vacía. ' +
                    'El cementerio es el único camino, la única salida.\n\n' +
-                   'Necesitamos el objeto de la caja de música para el conjuro final.'
+                   'Necesitamos a Puppet para terminar el conjuro. Elia nunca nos dijo dónde lo escondió.'
         },
         pagina4: {
-            titulo: 'Página 4',
+            titulo: 'Diario del padre · III',
             lugar: 'El ático · baúl',
             estilo: 'adulta', diario: true,
-            texto: 'Elia fue la primera. El sacrificio siempre es el mismo.\n\n' +
-                   'El objeto de la caja la calma. Úsalo en el final.'
+            texto: 'Elia fue la primera. No será la última. El sacrificio siempre es el mismo: ' +
+                   'alguien se queda con ella para siempre.\n\n' +
+                   'Solo la canción entera la calma. Si alguien encuentra a Puppet, que no abra la caja sin él.\n\n' +
+                   'Que se lo devuelva a Elia.\n\nNos vamos mañana. Que Dios nos perdone.'
         },
         etiqueta: {
             titulo: '',
@@ -140,17 +162,17 @@
         verdadero: {
             tipo: 'Final verdadero',
             titulo: 'Descanso',
-            texto: 'Elia ha recuperado a Puppet.\nY la cabaña, por fin, está vacía.'
+            texto: 'Elia ha recuperado a Puppet.\nY la cabaña, por fin, está en silencio.'
         },
         normal: {
             tipo: 'Final',
             titulo: 'La nana',
-            texto: 'La caja de música suena cada noche a las 3:10.\nQuizá le faltaba algo.'
+            texto: 'La caja de música suena cada noche a las 3:10.\nLe faltaba Puppet. Y ahora la sombra vive contigo.'
         },
         malo: {
             tipo: 'Final malo',
             titulo: 'El precio',
-            texto: '«Elia fue la primera. El sacrificio siempre es el mismo.»\nEl precio siempre se paga.'
+            texto: '«Elia fue la primera. No será la última.»\nEl precio siempre se paga.'
         }
     };
 
@@ -176,8 +198,26 @@
         objeto:   { archivo: null, sintetico: 'objeto' },
         papel:    { archivo: null, sintetico: 'papel' },
         latido:   { archivo: null, sintetico: 'latido' },
-        ambiente: { archivo: null, sintetico: 'drone' }
+        ambiente: { archivo: null, sintetico: 'drone' },
+        // Respiración agitada cuando el ritmo cardíaco pasa de 120 lpm.
+        // Si guardas un audio como audio/Respiracion.mp3 se usa ese; si no, se genera.
+        respiracion: { archivo: 'audio/Respiracion.mp3', sintetico: 'respiracion' },
+        pasos:    { archivo: null, sintetico: 'pasos' },
+        chillido: { archivo: null, sintetico: 'chillido' },
+        zumbido:  { archivo: null, sintetico: 'zumbido' }
     };
 
-    window.HW_DATOS = { ICONO, OBJETOS, NOTAS, FINALES, SONIDOS };
+    /* ---------- Precarga ----------
+       Mientras se juega, el navegador descarga en segundo plano estas salas e
+       imágenes para que los cambios de sala sean rápidos. Si añades una sala o
+       una imagen nueva, añádela aquí. */
+    const PRECARGA = [
+        'cabana-interior.html', 'PasilloCentro.html', 'PasilloArriba.html', 'Habitacion1.html', 'Habitacion2.html',
+        'Cocina.html', 'Sotano.html', 'SubirAtico.html', 'Atico.html', 'Jardin.html', 'TumbaMisteriosa.html',
+        'images/InteriorCabana.jpg', 'images/PasilloCentro.jpg', 'images/PasilloArriba.jpg', 'images/Habitacion1.jpg',
+        'images/Habitacion2.jpg', 'images/Cocina.jpg', 'images/Sotano.jpg', 'images/EscaleraHaciaAtico.jpg',
+        'images/Atico.jpg', 'images/Jardin.jpg', 'images/EntradaCementerio.jpg', 'images/Cementerio.jpg'
+    ];
+
+    window.HW_DATOS = { ICONO, OBJETOS, NOTAS, FINALES, SONIDOS, PRECARGA };
 })();

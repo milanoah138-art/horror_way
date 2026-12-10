@@ -30,8 +30,8 @@
         async alEntrar(j) {
             j.sonido('puertaHabitacion2', { volumen: 0.6 });
             if (j.primeraVisita) {
-                await j.decir('No hay nada vivo aquí... pero me siento observado.');
-                await j.decir('Una muñeca tirada en el suelo, bajo la luz de la luna. Es lo único de la habitación que no tiene polvo.');
+                await j.decir('El cuarto de una niña. Hace mucho que nadie duerme aquí, pero me siento observado.');
+                await j.decir('Una muñeca tirada en el suelo, bajo la luz de la luna. Es lo único de toda la casa que no tiene polvo.');
             }
         },
 
@@ -46,21 +46,26 @@
                     }
                     if (!j.flag('pagina1')) {
                         j.marcar('muneca_vista');
-                        // Se escucha la caja de música muy débil y se corta de golpe
-                        const caja = j.bucle('cajaMusica', { volumen: 0.14 });
+                        // La música de fondo se calla para que se oiga la caja de música;
+                        // cuando la caja se corta de golpe, la música vuelve poco a poco
+                        j.musica.parar(800);
+                        await j.esperar(900);
+                        const caja = j.bucle('cajaMusica', { volumen: 0.45 });
                         j.corazon(98);
-                        await j.accion('(Al acercarme, suena una caja de música. Muy débil. Muy cerca.)');
-                        await j.esperar(1200);
+                        await j.accion('(Al acercarme, empieza a sonar una caja de música. Muy débil. Muy cerca.)');
+                        await j.esperar(3000);
                         caja.parar(0);
                         j.corazon(106);
-                        await j.esperar(600);
-                        await j.accion('(Se detiene de golpe. De entre la ropa de la muñeca asoma una hoja rasgada.)');
+                        await j.esperar(1200);   // un momento de silencio total
+                        await j.accion('(Se corta de golpe. Entre la ropa de la muñeca asoma una hoja arrancada de un cuaderno.)');
+                        j.musica.reanudar(3000);
                         await j.leerNota('pagina1');
                         j.marcar('pagina1');
-                        await j.decir('Una nota de un niño... ¿«Puppet»? ¿Una sombra?');
-                        await j.decir('Esto no parece un diario cualquiera. Parece el relato de algo más. Quizá esas «leyendas» no eran tan estúpidas.');
-                        await j.decir('Tengo que encontrar el resto.');
-                        await j.decir('La muñeca tiene el puño cerrado. Muy apretado. Como si escondiera algo.');
+                        await j.decir('Letra de niña. «Saqué a Puppet de mi cajita de música»... Puppet era la bailarina de su caja.');
+                        await j.decir('Y una señora sin cara en el rincón de su cuarto. De este cuarto.');
+                        if (j.flag('recorte')) await j.decir('«E.»... La niña del periódico. Esta era su habitación.');
+                        else await j.decir('¿Qué le pasó a la niña que escribió esto?');
+                        await j.decir('La muñeca tiene el puño cerrado. Muy apretado. Como si guardara algo.');
                     } else {
                         await j.decir('La muñeca sigue ahí, con la cabeza girada hacia mí. Y el puño cerrado.');
                     }
@@ -70,16 +75,17 @@
                     ]);
                     if (r === 'abrir') {
                         await j.accion('(Le abro los dedos, uno a uno. Están fríos.)');
-                        await j.decir('Una figurita de madera, diminuta. Una bailarina con los brazos levantados.');
+                        await j.decir('Una bailarina de madera, diminuta, con los brazos levantados. Puppet. La niña nunca lo devolvió a la caja.');
                         if (j.flag('hueco_visto')) {
                             j.dar('puppet');
-                            await j.decir('Es del tamaño exacto del hueco de la caja de música. Es Puppet. Tiene que serlo.');
+                            if (j.tiene('llave_jardin') || j.flag('jardin_abierto')) j.objetivo('Ve al jardín: la puerta está en el salón.');
+                            await j.decir('Y es del tamaño exacto del hueco de la caja del ático. Tengo que devolverlo a su sitio.');
                         } else {
                             j.dar('muneca');
-                            await j.decir('No sé por qué, pero no quiero dejarla aquí.');
+                            await j.decir('Me lo llevo. No sé por qué, pero siento que alguien quiere que lo haga.');
                         }
                     } else {
-                        await j.decir('Mejor no tocar nada más. Que se quede donde está.');
+                        await j.decir('No. Mejor no tocar nada más.');
                     }
                 }
             },
@@ -89,15 +95,15 @@
                 async accion(j) {
                     await j.decir('Luna llena. Los árboles se recortan contra el cielo como dedos.');
                     j.corazon(j.ritmo + 6);
-                    await j.decir('Por un momento me pareció ver a alguien entre ellos. Alguien pequeño.');
+                    await j.decir('Por un momento me pareció ver a alguien entre ellos. Alguien pequeño, mirando hacia esta ventana.');
                 }
             },
             {
                 id: 'pared', nombre: 'Pared', tipo: 'examinar',
                 x: 3, y: 15, w: 25, h: 40,
                 async accion(j) {
-                    await j.decir('La pared está llena de arañazos. Pequeños. Como de uñas de niño.');
-                    await j.decir('Todos a la misma altura... la de una niña de unos ocho años.');
+                    await j.decir('La pared está llena de arañazos. Pequeños, como de uñas de niño.');
+                    await j.decir('Todos a la misma altura. La de una niña de ocho años.');
                 }
             }
             // Para salir se usa el botón "Volver al pasillo" (en la imagen no se ve la puerta)

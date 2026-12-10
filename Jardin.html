@@ -33,8 +33,9 @@
                 async alEntrar(j) {
                     if (j.primeraVisita) {
                         j.base(90);
-                        await j.decir('El jardín está cubierto de maleza. Hace un frío que se mete en los huesos.');
+                        await j.decir('El jardín está comido por la maleza. Hace un frío que se mete en los huesos.');
                         await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                        j.objetivo('Sigue las velas.');
                     }
                 },
                 zonas: [
@@ -45,7 +46,11 @@
                             if (!j.flag('vela')) {
                                 j.marcar('vela');
                                 await j.decir('La cera todavía está caliente.');
-                                await j.decir('Detrás del arco hay otra vela... y otra. Forman un camino que se adentra en el bosque.');
+                                j.sonido('susurro', { volumen: 0.5 });
+                                j.corazon(j.ritmo + 12, 4000);
+                                await j.murmullo('¿Hola?');
+                                await j.decir('Detrás del arco hay otra vela... y otra. Forman un camino hacia el bosque.');
+                                await j.decir('Alguien quiere que vaya por ahí.');
                             }
                             await j.vista('entrada');
                         }
@@ -60,8 +65,13 @@
                 volver: { destino: 'vista:jardin', texto: 'Volver al jardín' },
                 async alEntrar(j) {
                     if (j.primeraVisita) {
+                        // A su espalda, las velas se apagan
+                        await j.efecto('parpadeo');
+                        j.corazon(j.ritmo + 15, 4000);
+                        await j.accion('(A mi espalda, las velas del jardín se apagan. Una a una.)');
+                        await j.murmullo('No mires atrás.');
                         await j.decir('Una verja oxidada. Detrás, un cementerio pequeño, escondido entre los árboles.');
-                        await j.decir('«El cementerio es el único camino, la única salida».');
+                        await j.decir('«El cementerio es el único camino, la única salida». Elia está ahí dentro.');
                     }
                 },
                 zonas: [
@@ -70,7 +80,7 @@
                         x: 8, y: 4, w: 18, h: 46, marca: { y: 45 },
                         async accion(j) {
                             await j.decir('Un farol cubierto de telarañas. La llama tiembla...');
-                            await j.decir('...aunque no sopla nada de viento.');
+                            await j.decir('...aunque no corre ni una pizca de aire.');
                         }
                     },
                     {
@@ -93,7 +103,13 @@
                     if (j.primeraVisita) {
                         j.base(95);
                         await j.decir('Lápidas torcidas, nombres borrados por el tiempo...');
-                        await j.decir('Todas menos una.');
+                        j.ocultar();
+                        await j.esperar(900);
+                        await j.sombra('parpadeo', { x: 64, suelo: 66, alto: 30, sinOjos: true });   // entre las tumbas
+                        j.corazon(122, 5000);
+                        await j.murmullo('Hay alguien entre las tumbas.');
+                        await j.decir('No... No hay nadie. Solo piedra y hiedra.');
+                        await j.decir('Todas las lápidas tienen el nombre borrado. Todas menos una.');
                     }
                 },
                 zonas: [
@@ -101,9 +117,9 @@
                         id: 'tumba', nombre: 'La tumba', tipo: 'examinar', pista: 'Acercarse',
                         x: 43, y: 22, w: 15, h: 47, marca: { y: 55 },
                         async accion(j) {
-                            await j.decir('Algo me dice que, si me acerco a esa tumba, ya no habrá vuelta atrás.');
+                            await j.decir('Si me acerco a esa tumba, ya no habrá vuelta atrás. Lo sé.');
                             if (!j.tiene('puppet') && !j.tiene('muneca') && j.flag('hueco_visto')) {
-                                await j.murmullo('A la caja de música le sigue faltando algo...');
+                                await j.murmullo('A la caja de música le sigue faltando Puppet...');
                             }
                             const r = await j.elegir('', [
                                 { texto: 'Acercarme a la tumba', valor: 'si' },

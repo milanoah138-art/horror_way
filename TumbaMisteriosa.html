@@ -16,73 +16,123 @@
        ESCENA 11 · LA TUMBA  (FINAL)
        Usa la imagen del cementerio, más cerca y más oscura.
        Tres finales:
-         · Descanso (verdadero): devolver a Puppet  → hace falta la muñeca.
+         · Descanso (verdadero): devolver a Puppet  → hace falta la figurita.
          · La nana (normal):     abrir la caja de música sin Puppet.
-         · El precio (malo):     huir.
+         · El precio (malo):     huir, o quedarse paralizado (se acaba el tiempo).
+
+       Imágenes de los epílogos (si no existen, se ve un fondo oscuro):
+         images/CasaProtagonista.jpg        la casa del protagonista, al amanecer
+         images/HabitacionProtagonista.jpg  su habitación, de noche
        ================================================================= */
 
     async function finalVerdadero(j) {
-        await j.accion('(Abro la caja de música y coloco a Puppet en el hueco. Encaja a la perfección.)');
+        await j.accion('(Abro la caja de música y coloco a Puppet en su hueco. Encaja como si nunca se hubiera ido.)');
         const caja = j.bucle('cajaMusica', { volumen: 0.55 });
-        await j.accion('(La figura empieza a girar sola. La melodía suena limpia, entera, por primera vez en años.)');
+        await j.accion('(La bailarina empieza a girar sola. La nana suena entera, limpia, por primera vez en muchos años.)');
         j.corazon(122, 8000);
         j.ocultar();
         await j.sombra('calmar');
-        await j.decir('La sombra se detiene. Se encoge... Debajo de la oscuridad hay algo más. Alguien.');
+        await j.decir('La sombra se detiene. Se encoge... y debajo de la oscuridad hay alguien.');
         j.ocultar();
         await j.sombra('nina');
         await j.voz('Puppet...', { quien: 'Elia', estilo: 'nina' });
-        await j.voz('Gracias.', { quien: 'Elia', estilo: 'nina' });
+        await j.voz('Lo escondí en la mano de mi muñeca para que no estuviera solo.', { quien: 'Elia', estilo: 'nina' });
+        await j.voz('Gracias por traérmelo.', { quien: 'Elia', estilo: 'nina' });
         j.ocultar();
         j.corazon(84, 10000);
         j.base(75);
         j.efecto('amanecer', { ms: 5000 });
         await j.sombra('ocultar', { duracion: 4500 });
-        await j.decir('La primera luz del amanecer atraviesa los árboles. La sombra se deshace como humo... y Elia se va con ella. Tranquila.');
-        caja.parar(5000);
-        await j.efecto('negro', { ms: 2500 });
+        await j.decir('Con la primera luz del amanecer, la sombra se deshace como humo. Y Elia, por fin, se va. Tranquila.');
+        // EPÍLOGO
+        await j.fondo('images/Bosque2.jpg', { oscuridad: 0.15, ms: 2500 });
         await j.decir('Salí del bosque al amanecer. Nunca le he contado a nadie lo que pasó en esa cabaña.');
-        await j.decir('Dicen que sigue en pie, al final de un camino que ya nadie encuentra. Pero ya no hay sombras en sus esquinas.');
+        await j.fondo('images/Cabana.jpg', { oscuridad: 0.35, ms: 2000 });
+        await j.decir('Dicen que sigue en pie, al final de un camino que ya nadie encuentra. Pero ya no hay sombras en sus rincones.');
+        caja.volumen(0.2, 3000);
         await j.decir('Solo, a veces, cuando el viento sopla entre los árboles... se oye una nana.');
+        caja.parar(4000);
+        await j.efecto('negro', { ms: 2500 });
         await j.final('verdadero');
     }
 
     async function finalNormal(j) {
-        await j.accion('(Abro la caja de música. La melodía suena entrecortada, torcida... como si le faltara algo.)');
+        await j.accion('(Abro la caja de música. La nana sale entrecortada, torcida... le falta algo.)');
         const caja = j.bucle('cajaMusica', { volumen: 0.45, desafinada: true });
         j.ocultar();
         await j.sombra('calmar');
         await j.decir('La sombra se detiene. Se balancea al ritmo de la música...');
         j.ocultar();
         await j.sombra('hundir');
-        await j.decir('...y se hunde despacio en la tierra. Funciona. La calma.');
+        await j.decir('...y se hunde despacio en la tierra. Funciona. La estoy calmando.');
         await j.decir('¡Ahora! ¡Corre!');
         caja.parar(800);
         j.corazon(140, 4000);
         await j.efecto('negro', { ms: 1500 });
         await j.accion('(Corro entre los árboles sin mirar atrás, con la caja apretada contra el pecho.)');
-        await j.decir('Llegué a casa al amanecer. Dejé la caja de música en una estantería y me prometí no volver a abrirla.');
+        // EPÍLOGO: la casa del protagonista y su habitación
+        await j.fondo('images/CasaProtagonista.jpg', { oscuridad: 0.4, ms: 1800 });
+        j.corazon(90, 6000); j.base(80);
+        await j.decir('Llegué a casa al amanecer. Guardé la caja en una estantería y me prometí no volver a abrirla nunca.');
+        await j.fondo('images/HabitacionProtagonista.jpg', { oscuridad: 0.65, ms: 2200 });
         await j.decir('Esa noche, a las 3:10, empezó a sonar sola.');
-        const otra = j.bucle('cajaMusica', { volumen: 0.2, desafinada: true });
+        const otra = j.bucle('cajaMusica', { volumen: 0.3, desafinada: true });
         await j.esperar(2500);
         otra.parar(0);
+        j.ocultar();
+        await j.esperar(900);
+        j.sombra('espectros', { duracion: 16000 });          // figuras que cruzan la habitación
         j.sonido('susurro');
+        j.corazon(118, 6000);
         await j.voz('¿Has visto a Puppet?');
-        await j.decir('En la esquina de mi habitación hay una sombra. Y cada noche está un poco más cerca.');
+        j.ocultar();
+        await j.sombra('rincon', { x: 86, escala: 0.42, opacidad: 0.7, duracion: 3000 });
+        await j.decir('En el rincón de mi habitación hay una sombra.');
+        await j.decir('No la calmé. Me la traje conmigo.');
+        j.ocultar();
+        j.corazon(128, 6000);
+        await j.sombra('rincon', { x: 78, escala: 0.6, opacidad: 0.85, duracion: 3500 });
+        await j.decir('Y cada noche está un poco más cerca.');
+        j.ocultar();
+        await j.esperar(1500);
+        // ...y de golpe, encima
+        await j.sombra('rincon', { x: 58, escala: 1.05, opacidad: 0.97, duracion: 280 });
+        j.sonido('chillido', { volumen: 0.9 });
+        j.efecto('sacudida');
+        j.corazon(170, 4000);
+        await j.esperar(700);
+        await j.efecto('negro', { ms: 200 });
+        await j.sombra('ocultar', { duracion: 100 });
+        await j.esperar(1500);
         await j.final('normal');
     }
 
-    async function finalMalo(j) {
-        await j.accion('(Doy media vuelta y corro hacia el bosque.)');
+    async function finalMalo(j, paralizado) {
+        if (paralizado) {
+            await j.accion('(No puedo moverme. Las piernas no me responden.)');
+            await j.murmullo('Muévete. Muévete. ¡Muévete!');
+        } else {
+            await j.accion('(Doy media vuelta y corro hacia el bosque.)');
+            j.sonido('pasos', { volumen: 0.9 });
+            await j.decir('Las ramas me azotan la cara. Detrás de mí, algo corre también. Más rápido que yo.');
+        }
         j.ocultar();
         j.corazon(182, 8000);
         j.efecto('sacudida');
         await j.esperar(500);
         await j.sombra('ataque');
         await j.esperar(2500);
+        // EPÍLOGO
+        await j.fondo('images/Bosque.jpg', { oscuridad: 0.55, ms: 2000 });
         await j.decir('Encontraron mi coche tres días después, al borde del camino.');
-        await j.decir('La cabaña estaba vacía. La puerta principal, extrañamente abierta.');
-        await j.decir('Y en una esquina del salón... había una sombra nueva.');
+        await j.fondo('images/Cabana.jpg', { oscuridad: 0.5, ms: 2000 });
+        await j.decir('La cabaña estaba vacía. La puerta principal, abierta de par en par... como cuando llegué.');
+        await j.fondo('images/InteriorCabana.jpg', { oscuridad: 0.6, ms: 2000 });
+        j.ocultar();
+        await j.sombra('rincon', { x: 22, suelo: 82, alto: 46, opacidad: 0.8, duracion: 3500 });   // junto a las escaleras
+        await j.decir('Y en un rincón del salón había una sombra nueva. Esperando al siguiente.');
+        await j.efecto('negro', { ms: 2500 });
+        await j.sombra('ocultar', { duracion: 100 });
         await j.final('malo');
     }
 
@@ -105,29 +155,47 @@
             await j.decir('La lápida es pequeña. Demasiado pequeña.');
             await j.decir('Alguien ha limpiado el musgo de las letras.');
             await j.mostrar('lapida');
-            await j.decir('Elia... Era una niña. «Elia fue la primera».');
+            await j.decir('Elia. Una tumba vacía para una niña a la que nunca encontraron.');
 
-            j.musica.parar(1500);
-            await j.esperar(1800);
+            // SUSPENSE: silencio, pasos y una voz
+            j.musica.parar(2500);
+            j.ocultar();
+            await j.esperar(2800);
+            j.sonido('pasos', { volumen: 0.75 });
+            await j.esperar(2700);
+            j.corazon(116, 6000);
+            await j.decir('Pasos. Detrás de mí.');
+            await j.murmullo('No te gires. No te gires.');
+            j.ocultar();
             j.sonido('susurro');
             await j.esperar(700);
             await j.voz('¿Has visto a Puppet?');
             j.ocultar();
-            j.corazon(150, 8000);
-            j.sonido('boom', { volumen: 0.6 });
-            await j.sombra('acecho');
-            await j.decir('Está aquí. La sombra del sótano.');
-            await j.murmullo('Ella.');
 
+            // Se acerca entre parpadeos: lejos... más cerca... delante
+            await j.esperar(800);
+            await j.sombra('parpadeo', { x: 78, suelo: 64, alto: 26 });
+            j.corazon(130, 6000);
+            await j.esperar(1100);
+            await j.sombra('parpadeo', { x: 30, suelo: 86, alto: 52 });
+            j.corazon(142, 6000);
+            await j.esperar(600);
+            j.sonido('boom', { volumen: 0.7 });
+            await j.sombra('acecho', { duracion: 1800 });
+            j.corazon(152, 9000);
+            await j.decir('Está aquí. La que encerraron en el sótano.');
+            await j.murmullo('La señora del rincón.');
+
+            // Decisión final con tiempo: si no eliges, te quedas paralizado
             const eleccion = await j.elegir('', [
                 { texto: 'Devolverle a Puppet', valor: 'puppet', si: j.tiene('puppet') || j.tiene('muneca') },
                 { texto: 'Abrir la caja de música', valor: 'caja' },
                 { texto: 'Huir hacia el bosque', valor: 'huir' }
-            ]);
+            ], { tiempo: 12000, alAcabar: 'paralizado' });
 
             if (eleccion === 'puppet') await finalVerdadero(j);
             else if (eleccion === 'caja') await finalNormal(j);
-            else await finalMalo(j);
+            else await finalMalo(j, eleccion === 'paralizado');
         }
     });
     </script>

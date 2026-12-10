@@ -40,14 +40,16 @@
                         await j.decir('Ceniza y papel quemado. Ya no queda nada que leer.');
                         return;
                     }
-                    await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Todavía desprende calor.)');
+                    await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Todavía está caliente.)');
                     await j.leerNota('diario');
                     j.marcar('diario_leido');
-                    await j.decir('El diario... destrozado. Parece que alguien no quería que se leyera. No hay nada que salvar aquí.');
-                    await j.decir('Pero... entre las tapas chamuscadas hay algo metálico.');
+                    await j.decir('El diario de la madre. Alguien intentó quemarlo... y no hace mucho.');
+                    await j.decir('La caja de música era de la abuela y no podía dejar de sonar nunca. Y la niña escondió a Puppet.');
+                    await j.decir('Entre las tapas chamuscadas hay algo metálico.');
                     j.dar('llave_sotano');
                     j.corazon(j.ritmo + 10);
-                    await j.decir('La llave del sótano.');
+                    await j.decir('Una llave grande, negra de hollín. La del sótano.');
+                    j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
                 }
             },
             {
@@ -55,7 +57,7 @@
                 x: 5, y: 66, w: 25, h: 21,
                 async accion(j) {
                     await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
-                    await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto.');
+                    await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto nunca.');
                 }
             },
             {
@@ -64,7 +66,7 @@
                 async accion(j) {
                     await j.decir('Fuera, la niebla se pega al cristal.');
                     j.corazon(j.ritmo + 12);
-                    await j.decir('En el vidrio hay una marca de mano. Pequeña.');
+                    await j.decir('En el cristal hay la marca de una mano. Pequeña.');
                     await j.murmullo('Está por fuera.');
                 }
             }

@@ -26,12 +26,12 @@
 
         async alEntrar(j) {
             if (j.primeraVisita) {
-                await j.decir('Este pasillo es estrecho y el aire es más frío aquí. Hay dos puertas: una a la derecha y otra al fondo.');
-                await j.decir('Siento una presencia en la oscuridad del fondo... Concéntrate. Primero, las puertas.');
+                await j.decir('Un pasillo estrecho. Aquí hace más frío, un frío húmedo que se cuela por la ropa.');
+                await j.decir('Dos puertas: una a la derecha y otra al fondo. Y al fondo... no. No hay nadie. Son las sombras de la linterna.');
             } else if (j.flag('sotano_superado') && !j.flag('aviso_tras_sotano')) {
                 j.marcar('aviso_tras_sotano');
-                await j.decir('Me tiemblan las piernas. Tengo que alejarme de esa puerta.');
-                await j.decir('La llave del ático... La trampilla del piso de arriba.');
+                await j.decir('Me tiemblan las manos. Tengo que alejarme de esa puerta.');
+                await j.decir('La llave del ático. La trampilla está arriba, al fondo del pasillo.');
             }
         },
 
@@ -45,37 +45,47 @@
                     if (j.tiene('llave_cocina')) {
                         j.sonido('llave');
                         j.marcar('cocina_abierta');
-                        await j.decir('La llave antigua gira con dificultad... La puerta de la cocina cede.');
+                        j.quitar('llave_cocina', { usado: true });   // la llave ya no hace falta
+                        await j.decir('La llave antigua gira con un quejido de óxido. La cocina se abre.');
                         await j.ir('Cocina.html');
                         return;
                     }
                     j.sonido('cerrada', { volumen: 0.6 });
-                    await j.decir('La puerta de la cocina está cerrada con llave. La cerradura es antigua; la llave tiene que estar en algún sitio de la casa.');
-                    if (!j.flag('temblor')) await j.decir('Quizá en el piso de arriba.');
+                    await j.decir('Cerrada con llave. Es una cerradura antigua; la llave tiene que estar en algún rincón de la casa.');
+                    if (!j.flag('temblor')) await j.decir('Quizá arriba.');
                 }
             },
             {
                 id: 'sotano', nombre: 'Puerta del sótano', tipo: 'bajar', forma: 'arco',
-                cerrada: (j) => !j.tiene('llave_sotano') && !j.flag('sotano_superado'), textoCerrada: 'Candado',
+                cerrada: (j) => !j.tiene('llave_sotano') && !j.flag('sotano_abierto') && !j.flag('sotano_superado'), textoCerrada: 'Candado',
                 pista: (j) => (j.flag('sotano_superado') ? 'No pienso volver' : 'Bajar'),
                 x: 55, y: 28, w: 10, h: 34, marca: { y: 55 },
                 async accion(j) {
                     if (j.flag('sotano_superado')) {
-                        await j.decir('No. No pienso volver a bajar ahí.');
+                        await j.decir('Ni loco vuelvo a bajar ahí.');
+                        return;
+                    }
+                    if (j.flag('sotano_abierto')) {
+                        // Ya se abrió el candado (el jugador subió sin terminar el sótano)
+                        j.corazon(95);
+                        await j.murmullo('Otra vez ahí abajo...');
+                        await j.ir('Sotano.html');
                         return;
                     }
                     if (j.tiene('llave_sotano')) {
                         j.sonido('llave');
                         j.corazon(95);
-                        await j.decir('La llave del sótano. El candado se abre con un crujido de óxido.');
-                        await j.murmullo('Respira. Solo es un sótano.');
+                        j.marcar('sotano_abierto');
+                        j.quitar('llave_sotano', { usado: true });
+                        await j.decir('El candado cede con un crujido de óxido. Por la rendija sube olor a cera quemada.');
+                        await j.murmullo('Solo es un sótano. Solo es un sótano.');
                         await j.ir('Sotano.html');
                         return;
                     }
                     j.sonido('cerrada', { volumen: 0.6 });
                     j.corazon(j.ritmo + 6);
-                    await j.decir('Un candado enorme y oxidado cierra la puerta del fondo. Por debajo sale un frío que no es normal.');
-                    await j.decir('Necesitaré una llave específica para el sótano.');
+                    await j.decir('Un candado enorme y oxidado. Por debajo de la puerta sale un frío que no es normal.');
+                    await j.decir('Voy a necesitar la llave de este candado.');
                 }
             }
         ]

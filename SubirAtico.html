@@ -26,8 +26,8 @@
 
         async alEntrar(j) {
             if (j.primeraVisita) {
-                await j.decir('El hueco de la escalera es estrecho y sin luz. Una sensación de ahogo.');
-                await j.decir('Arriba hay una trampilla. El silencio aquí es demasiado denso.');
+                await j.decir('Una escalera estrecha y sin luz. Aquí cuesta respirar.');
+                await j.decir('Arriba, una trampilla con candado. Hay tanto silencio que oigo mi propio pulso.');
             }
         },
 
@@ -45,14 +45,17 @@
                     if (j.tiene('llave_atico')) {
                         j.sonido('llave');
                         j.marcar('atico_abierto');
-                        await j.decir('La llave del ático encaja en el candado de la trampilla.');
+                        j.quitar('llave_atico', { usado: true });
+                        await j.decir('La llave encaja.');
+                        await j.murmullo('«El ático es la última cerradura»... No debería abrirla.');
+                        await j.decir('Pero es la única forma de salir de aquí.');
                         j.sonido('escaleraAtico');
-                        await j.decir('Una ráfaga de aire frío baja desde arriba... con olor a polvo y a flores secas.');
+                        await j.decir('Al abrir la trampilla baja una corriente helada... con olor a polvo y a flores secas.');
                         await j.ir('Atico.html');
                         return;
                     }
                     j.sonido('cerrada', { volumen: 0.6 });
-                    await j.decir('La trampilla está cerrada con un candado. Sin la llave, no hay forma de subir.');
+                    await j.decir('Un candado. Sin la llave no hay forma de subir.');
                 }
             },
             {
@@ -66,8 +69,8 @@
                     j.marcar('figura_vista');
                     await j.decir('Al fondo hay una figura blanca. Inmóvil.');
                     j.corazon(j.ritmo + 15, 4000);
-                    await j.decir('...Es una sábana. Una sábana vieja colgada del techo. Solo eso.');
-                    await j.murmullo('Una sábana no tiene forma de vestido.');
+                    await j.decir('Es una sábana. Una sábana vieja colgada del techo. Nada más.');
+                    await j.murmullo('Las sábanas no tienen forma de vestido.');
                 }
             }
             // Para bajar se usa el botón "Volver al pasillo"

@@ -26,8 +26,8 @@
 
         async alEntrar(j) {
             if (j.primeraVisita) {
-                await j.decir('El aire aquí es aún más pesado. Este pasillo se siente interminable.');
-                await j.decir('Puertas a ambos lados y, al fondo, la subida al ático. Necesito ver qué hay detrás de cada una.');
+                await j.decir('Arriba el aire está todavía más quieto. El pasillo parece no acabarse nunca.');
+                await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Voy a mirar detrás de cada una.');
                 return;
             }
             // Después del temblor de la Habitación 1, la puerta de la Habitación 2 se abre sola
@@ -36,8 +36,8 @@
                 j.sonido('puertaHabitacion2');
                 j.corazon(100);
                 await j.accion('(Un chirrido largo recorre el pasillo.)');
-                await j.decir('Esa puerta... la de la segunda habitación. Antes estaba atrancada. Ahora está entreabierta.');
-                await j.decir('Como si me invitara a entrar.');
+                await j.decir('La segunda puerta. Antes estaba atrancada. Ahora está entreabierta.');
+                await j.decir('Como si alguien la hubiera abierto para mí.');
                 return;
             }
             // Al bajar del ático con la caja de música
@@ -47,8 +47,12 @@
                 j.corazon(116);
                 await j.esperar(900);
                 await j.voz('¿Has visto a Puppet?');
-                await j.decir('...¿Quién dijo eso?');
-                await j.decir('«El ático es la última cerradura»... ¿Y si, al sacar la caja de allí, la he abierto?');
+                j.ocultar();
+                await j.esperar(600);
+                await j.sombra('parpadeo', { x: 53, suelo: 58, alto: 17 });   // al fondo del pasillo
+                j.corazon(124, 5000);
+                await j.decir('Una voz de niña. Aquí mismo, a mi lado.');
+                await j.decir('«El ático es la última cerradura»... Y yo la he abierto. ¿Qué he dejado salir?');
                 if (!j.tiene('puppet') && !j.tiene('muneca')) {
                     if (j.flag('muneca_vista')) await j.decir('Puppet... La muñeca de la habitación de la niña tenía el puño cerrado.');
                     else await j.decir('Puppet... Quizá quede algo en la otra habitación.');
@@ -70,7 +74,7 @@
                     if (j.flag('temblor')) { await j.ir('Habitacion2.html'); return; }
                     j.sonido('cerrada');
                     j.corazon(j.ritmo + 5);
-                    await j.decir('Esta puerta no cede. Parece atrancada... desde dentro.');
+                    await j.decir('No cede. Está atrancada... desde dentro.');
                 }
             },
             {

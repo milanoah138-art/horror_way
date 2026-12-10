@@ -28,22 +28,58 @@
         async alEntrar(j) {
             if (j.primeraVisita) {
                 j.corazon(78);
-                await j.decir('Bien, estoy dentro. Como esperaba: oscuridad y polvo. No hay rastro de vida... salvo el mío.');
+                await j.decir('Dentro huele a polvo y a madera podrida. La linterna apenas araña la oscuridad.');
                 j.efecto('portazo', { volumen: 0.4 });
                 j.corazon(94);
                 await j.esperar(700);
-                await j.accion('(A mi espalda, la puerta principal se cierra de golpe.)');
-                await j.decir('La puerta principal estaba extrañamente abierta cuando llegué... y ahora se cerró sola. Está atascada.');
-                await j.decir('Será la corriente. Solo es una casa vieja.');
-                await j.decir('A la derecha, la puerta del jardín: parece sellada. Al fondo, un pasillo. A la izquierda, las escaleras al piso de arriba. Hay que explorar.');
-                await j.sistema('Pasa el cursor por la escena para descubrir zonas interactivas. Pulsa el ojo (o la tecla E) para verlas todas. En la mochila (tecla I) se guardan tus objetos y las hojas que encuentres.');
-            } else if (j.tiene('llave_jardin') && !j.flag('aviso_jardin')) {
+                await j.accion('(A mi espalda, la puerta se cierra de un portazo.)');
+                await j.decir('Estaba abierta de par en par cuando llegué. Ahora no se mueve ni a empujones.');
+                await j.decir('Ha sido el viento. Tiene que haber sido el viento.');
+                await j.decir('Las escaleras suben a la izquierda. De frente, un pasillo oscuro. A la derecha, una puerta acristalada que da al jardín.');
+                await j.decir('Vale. Si no puedo salir por donde he entrado, saldré por otro sitio.');
+                j.objetivo('Encuentra otra salida: la puerta principal no se abre.');
+                const tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+                await j.sistema(tactil
+                    ? 'Toca los aros de luz para examinar o moverte. En la mochila se guardan tus objetos, las hojas que encuentres y tu objetivo.'
+                    : 'Pasa el cursor por los aros de luz para ver qué son y haz clic para examinar o moverte. En la mochila (tecla I) se guardan tus objetos, las hojas que encuentres y tu objetivo.');
+            } else if ((j.tiene('llave_jardin') || j.flag('jardin_abierto')) && !j.flag('aviso_jardin')) {
                 j.marcar('aviso_jardin');
-                await j.decir('La llave del jardín pesa en mi bolsillo. Solo queda una puerta por abrir.');
+                // SUSPENSE: pasos arriba y algo en el pasillo del fondo
+                j.musica.volumen(0.1, 1500);
+                await j.esperar(1200);
+                j.sonido('pasos', { volumen: 0.7 });
+                await j.esperar(2700);
+                j.corazon(112, 5000);
+                await j.decir('Pasos. En el piso de arriba.');
+                await j.murmullo('Estoy solo en esta casa. ¿Verdad?');
+                j.ocultar();
+                await j.esperar(800);
+                // La luz falla y, en la puerta del pasillo del fondo, hay alguien
+                await j.sombra('parpadeo', { x: 49, suelo: 76, alto: 28 });
+                j.corazon(128, 6000);
+                await j.decir('¡Había alguien en la puerta del pasillo! Alto. Quieto. Mirándome.');
+                await j.decir('Ya no está.');
+                j.musica.volumen(0.3, 4000);
+                await j.decir('La llave del jardín me quema en el bolsillo. Es ahora o nunca.');
             }
         },
 
         zonas: [
+            {
+                // La noticia de 1988: cuenta qué pasó en la casa
+                id: 'recorte', nombre: 'Recorte de periódico', tipo: 'examinar', pista: 'Leer',
+                x: 61, y: 61, w: 16, h: 11,
+                async accion(j) {
+                    if (j.flag('recorte')) { await j.leerNota('recorte'); return; }
+                    j.marcar('recorte');
+                    await j.accion('(Sobre la cómoda, bajo un marco de fotos roto, asoma un recorte de periódico amarillento.)');
+                    await j.leerNota('recorte');
+                    j.corazon(j.ritmo + 8);
+                    await j.decir('Así que la leyenda es verdad. Una niña de ocho años desapareció de su cama.');
+                    await j.decir('A las 3:10. Con la ventana cerrada por dentro.');
+                    await j.murmullo('Y yo aquí, encerrado en su casa.');
+                }
+            },
             {
                 id: 'pasillo', nombre: 'Pasillo del fondo', tipo: 'camino', forma: 'puerta',
                 x: 44, y: 46, w: 10.5, h: 31, marca: { y: 45 },
@@ -56,17 +92,20 @@
             },
             {
                 id: 'jardin', nombre: 'Puerta del jardín', tipo: 'puerta', forma: 'arco',
-                cerrada: (j) => !j.tiene('llave_jardin'), textoCerrada: 'Cerrada con llave',
+                cerrada: (j) => !j.tiene('llave_jardin') && !j.flag('jardin_abierto'), textoCerrada: 'Cerrada con llave',
                 x: 83, y: 17, w: 14.5, h: 57, marca: { y: 58 },
                 async accion(j) {
+                    if (j.flag('jardin_abierto')) { j.sonido('puerta'); await j.ir('Jardin.html'); return; }
                     if (j.tiene('llave_jardin')) {
                         j.sonido('llave');
-                        await j.decir('La llave del jardín encaja. Gira con un chasquido seco...');
+                        j.marcar('jardin_abierto');
+                        j.quitar('llave_jardin', { usado: true });
+                        await j.decir('La llave gira con un chasquido seco. La puerta se abre hacia la niebla.');
                         await j.ir('Jardin.html');
                         return;
                     }
                     j.sonido('cerrada', { volumen: 0.6 });
-                    await j.decir('La puerta del jardín está cerrada con llave. Por la rendija entra un aire helado... y olor a tierra mojada.');
+                    await j.decir('Cerrada con llave. Por la rendija entra un aire helado que huele a tierra mojada.');
                 }
             }
         ]

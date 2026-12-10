@@ -1,3 +1,7 @@
+/* Letras manuscritas (licencia SIL Open Font License, ver la carpeta fonts/) */
+@font-face { font-family: 'HW Nina'; src: url('../fonts/ReenieBeanie.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'HW Adulto'; src: url('../fonts/Caveat.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+
 /* =====================================================================
    HORROR WAY · Estilos comunes de todas las páginas
    ---------------------------------------------------------------------
@@ -14,7 +18,10 @@
     --hw-amarillo: #f0c94a;
     --hw-panico: #ff3b3b;
     --hw-fuente: Garamond, 'EB Garamond', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-    --hw-fuente-mano: 'Segoe Print', 'Bradley Hand', 'Ink Free', 'Lucida Handwriting', cursive;
+    --hw-fuente-mano: 'HW Nina', 'Segoe Print', 'Bradley Hand', 'Ink Free', cursive;
+    --hw-fuente-adulta: 'HW Adulto', 'Segoe Print', 'Bradley Hand', cursive;
+    /* Grano de papel (ruido generado, sin imágenes) */
+    --hw-grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
     --hw-fuente-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --luz: 255, 220, 150;            /* color del brillo de las zonas (cada escena lo cambia) */
 }
@@ -377,7 +384,7 @@ body.hw-editor .hw-rotulo { display: none; }
     left: 50%;
     bottom: 0;
     height: 88vh;
-    aspect-ratio: 200 / 500;
+    aspect-ratio: 200 / 520;
     transform-origin: 50% 100%;
     opacity: 0;
 }
@@ -394,6 +401,31 @@ body.hw-editor .hw-rotulo { display: none; }
 .hw-sombra .hw-ojos { transition: opacity 1.5s ease; }
 
 .hw-sombra.hw-respira svg { animation: hwRespira 4s ease-in-out infinite; }
+
+/* Tirones bruscos de la cabeza y el cuerpo (se suman a la respiración) */
+.hw-sombra.hw-convulsa svg { animation: hwConvulsa 3.7s steps(1) infinite; }
+.hw-sombra.hw-respira.hw-convulsa svg { animation: hwRespira 4s ease-in-out infinite, hwConvulsa 3.7s steps(1) infinite; }
+
+@keyframes hwConvulsa {
+    0%, 61%, 64%, 88%, 91%, 100% { translate: 0 0; rotate: 0deg; }
+    62% { translate: 2px -1px; rotate: -1.6deg; }
+    63% { translate: -1px 0; rotate: 1.2deg; }
+    89% { translate: 1px -2px; rotate: 2.4deg; }
+    90% { translate: -2px 1px; rotate: -0.8deg; }
+}
+
+/* Espectros que cruzan (epílogos) */
+.hw-espectro {
+    position: absolute;
+    bottom: 0;
+    aspect-ratio: 200 / 520;
+    transform: translateX(-50%);
+    opacity: 0;
+    filter: blur(2.5px);
+}
+.hw-espectro svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.hw-espectro.hw-palido { filter: blur(3.5px) drop-shadow(0 0 18px rgba(220, 230, 255, 0.55)); }
+.hw-espectro.hw-palido svg { filter: invert(1) sepia(0.15) brightness(0.92); }
 
 @keyframes hwRespira {
     0%, 100% { transform: scale(1, 1); }
@@ -1513,9 +1545,8 @@ body.hw-editor .hw-zona.hw-oculta { display: block; opacity: 0.45; outline-color
     100%      { transform: rotate(0deg); }
 }
 
-@media (orientation: portrait) and (pointer: coarse) {
-    #hw-girar { display: flex; }
-}
+/* Móvil en vertical: la escena entera, un poco por encima del centro */
+body.hw-vertical #hw-escenario { top: 40%; }
 
 /* "Continuar partida" con la última sala debajo */
 .hw-boton-portada .hw-ultima-sala {
@@ -1590,4 +1621,156 @@ body.hw-editor .hw-zona.hw-oculta { display: block; opacity: 0.45; outline-color
     #hw-final h1 { font-size: 2.6rem; }
     #hw-final .hw-final-texto { font-size: 0.95rem; line-height: 1.4; }
     #hw-final .hw-boton-portada { margin-top: 6px !important; }
+}
+
+/* Elección con tiempo: barra roja que se consume */
+.hw-tiempo {
+    width: min(460px, 86vw);
+    height: 4px;
+    margin-top: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.hw-tiempo i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #5a0000, #ff2a2a);
+    box-shadow: 0 0 10px rgba(255, 0, 0, 0.7);
+    transform-origin: 0 50%;
+    animation: hwTiempo linear forwards;
+}
+@keyframes hwTiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---------------------------------------------------------------------
+   HOJAS MÁS REALISTAS: papel con grano, letra a mano, manchas y pliegues
+   --------------------------------------------------------------------- */
+.hw-papel {
+    box-shadow: 0 14px 60px rgba(0, 0, 0, 0.9), inset 0 0 70px rgba(90, 60, 25, 0.35);
+}
+.hw-papel.hw-rasgada h2, .hw-papel.hw-adulta h2, .hw-papel.hw-quemada h2 { font-family: var(--hw-fuente-ui); font-size: 0.65rem; letter-spacing: 3px; opacity: 0.6; margin-bottom: 10px; }
+
+/* Hoja de cuaderno escolar arrancada (la nota de Elia): lápiz, renglones, margen rojo y un pliegue */
+.hw-papel.hw-rasgada {
+    font-family: var(--hw-fuente-mano);
+    font-size: clamp(1.45rem, 3vw, 1.9rem);
+    line-height: 1.55em;
+    color: #3b3c46;
+    text-shadow: 0 0 0.6px rgba(40, 40, 50, 0.7);
+    padding: 52px 40px 50px 66px;
+    background:
+        var(--hw-grano),
+        linear-gradient(115deg, transparent 49.6%, rgba(255, 255, 255, 0.35) 50%, rgba(0, 0, 0, 0.12) 50.4%, transparent 51.5%),
+        radial-gradient(ellipse at 82% 78%, rgba(150, 110, 50, 0.22), transparent 18%),
+        linear-gradient(90deg, transparent 50px, rgba(200, 60, 60, 0.45) 50px, rgba(200, 60, 60, 0.45) 52px, transparent 52px),
+        repeating-linear-gradient(transparent 0, transparent calc(1.55em - 1px), rgba(80, 120, 175, 0.32) calc(1.55em - 1px), rgba(80, 120, 175, 0.32) 1.55em),
+        linear-gradient(#ebe4d1, #ddd3ba);
+    background-position: 0 0, 0 0, 0 0, 0 0, 0 52px, 0 0;
+}
+
+/* Páginas escritas por un adulto: tinta oscura, papel amarillento con manchas de óxido */
+.hw-papel.hw-adulta {
+    font-family: var(--hw-fuente-adulta);
+    font-style: normal;
+    font-size: clamp(1.35rem, 2.8vw, 1.75rem);
+    line-height: 1.45;
+    color: #2a1a0e;
+    text-shadow: 0 0 0.8px rgba(40, 20, 5, 0.8);
+    background:
+        var(--hw-grano),
+        radial-gradient(circle at 18% 72%, rgba(120, 70, 20, 0.28) 0 3px, transparent 9px),
+        radial-gradient(circle at 76% 22%, rgba(120, 70, 20, 0.22) 0 2px, transparent 7px),
+        radial-gradient(circle at 64% 84%, rgba(120, 70, 20, 0.2) 0 4px, transparent 11px),
+        radial-gradient(ellipse at 88% 12%, transparent 26px, rgba(110, 70, 30, 0.25) 28px, transparent 34px),
+        radial-gradient(ellipse at 70% 20%, rgba(90, 20, 10, 0.12), transparent 40%),
+        linear-gradient(#ddd0ae, #c4b28a);
+}
+
+/* Diario quemado: bordes carbonizados y tinta corrida */
+.hw-papel.hw-quemada {
+    font-family: var(--hw-fuente-adulta);
+    font-size: clamp(1.3rem, 2.7vw, 1.7rem);
+    line-height: 1.5;
+    color: #3a2414;
+    text-shadow: 0 0 1.2px rgba(60, 30, 10, 0.8);
+    background:
+        var(--hw-grano),
+        radial-gradient(ellipse at 0% 0%, #1a0d05 0%, rgba(60, 30, 10, 0.9) 12%, transparent 30%),
+        radial-gradient(ellipse at 100% 100%, #120804 0%, rgba(60, 30, 10, 0.9) 15%, transparent 35%),
+        radial-gradient(ellipse at 100% 0%, rgba(40, 20, 8, 0.95) 0%, transparent 22%),
+        radial-gradient(ellipse at 0% 100%, rgba(40, 20, 8, 0.85) 0%, transparent 20%),
+        linear-gradient(#c9b48c, #a8916a);
+}
+
+.hw-papel.hw-etiqueta { font-family: var(--hw-fuente-adulta); font-size: clamp(1.8rem, 4vw, 2.4rem); background: var(--hw-grano), linear-gradient(#efe6cf, #dccfae); }
+.hw-papel.hw-lapida { background-image: var(--hw-grano), radial-gradient(ellipse at 30% 25%, rgba(70, 90, 60, 0.35), transparent 40%), radial-gradient(ellipse at 75% 85%, rgba(40, 60, 40, 0.4), transparent 45%), linear-gradient(#8e8c86, #6c6a65); }
+
+@media (max-height: 540px) and (orientation: landscape) {
+    .hw-papel.hw-rasgada { font-size: 1.35rem; padding: 30px 26px 30px 56px; }
+    .hw-papel.hw-adulta, .hw-papel.hw-quemada { font-size: 1.25rem; }
+}
+
+/* Objetivo actual (en la mochila y en el menú) */
+.hw-objetivo {
+    margin: 0;
+    padding: 6px 14px 2px;
+    font-size: 0.88rem;
+    font-style: italic;
+    line-height: 1.4;
+    color: #e0b04a;
+}
+#hw-menu .hw-objetivo { padding: 0 0 4px; border-bottom: 1px solid rgba(224, 176, 74, 0.25); }
+
+/* Móvil en vertical: marcadores y rótulos más pequeños (la escena se ve entera pero más pequeña) */
+body.hw-vertical .hw-marca { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+body.hw-vertical .hw-marca svg { width: 14px; height: 14px; }
+body.hw-vertical .hw-rotulo { padding: 3px 8px 4px; transform: translate(-50%, calc(-100% - 16px)); }
+body.hw-vertical .hw-rotulo.hw-abajo { transform: translate(-50%, 16px); }
+body.hw-vertical .hw-rotulo.hw-der { transform: translate(calc(-100% + 16px), calc(-100% - 16px)); }
+body.hw-vertical .hw-rotulo.hw-der.hw-abajo { transform: translate(calc(-100% + 16px), 16px); }
+body.hw-vertical .hw-rotulo.hw-izq { transform: translate(-16px, calc(-100% - 16px)); }
+body.hw-vertical .hw-rotulo.hw-izq.hw-abajo { transform: translate(-16px, 16px); }
+body.hw-vertical .hw-rotulo b { font-size: 0.72rem; letter-spacing: 0.5px; }
+body.hw-vertical .hw-rotulo span { font-size: 0.5rem; letter-spacing: 1.5px; }
+
+/* Recorte de periódico (salón) */
+.hw-papel.hw-periodico {
+    width: min(620px, 92vw);
+    padding: 30px 40px 38px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(0.95rem, 2vw, 1.12rem);
+    line-height: 1.5;
+    text-align: justify;
+    color: #2b2620;
+    background:
+        var(--hw-grano),
+        radial-gradient(ellipse at 85% 12%, rgba(120, 90, 40, 0.28), transparent 45%),
+        radial-gradient(ellipse at 8% 92%, rgba(110, 80, 30, 0.32), transparent 40%),
+        linear-gradient(#e2d6b8, #cbbb94);
+    transform: rotate(1deg) scale(0.96);
+}
+#hw-nota.hw-visible .hw-papel.hw-periodico { transform: rotate(1deg) scale(1); }
+.hw-papel.hw-periodico h2 {
+    margin-bottom: 14px;
+    padding: 5px 0;
+    border-top: 2px solid #3a332a;
+    border-bottom: 1px solid #3a332a;
+    font-family: Georgia, serif;
+    font-size: 0.74rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    opacity: 0.85;
+}
+.hw-papel.hw-periodico .hw-titular {
+    margin-bottom: 14px;
+    font-family: Georgia, serif;
+    font-size: clamp(1.35rem, 3vw, 1.85rem);
+    line-height: 1.15;
+    text-align: center;
+    color: #1d1a15;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+    .hw-papel.hw-periodico { padding: 16px 24px 22px; font-size: 0.85rem; line-height: 1.4; }
+    .hw-papel.hw-periodico .hw-titular { font-size: 1.15rem; margin-bottom: 8px; }
 }

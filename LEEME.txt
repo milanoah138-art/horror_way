@@ -81,15 +81,15 @@ tablas que tu guion original.
   «Continuar partida» y los finales descubiertos.
 · Para empezar de cero: en la portada, «Entrar en la oscuridad» (si hay
   una partida guardada, pregunta antes de borrarla).
-· El menú (☰) tiene el volumen, «Mostrar siempre los marcadores» y
-  «Guardar y salir al título».
-· En el móvil se juega en horizontal: en vertical aparece un aviso para
-  girarlo.
+· El menú (☰) tiene el volumen, «Pantalla completa» y «Guardar y salir al
+  título». En el ordenador también «Mostrar siempre los marcadores» (en el
+  móvil siempre se ven, porque no hay cursor para descubrirlos).
+· En el móvil se puede jugar en horizontal o en vertical. En vertical la
+  escena se ve entera, más pequeña; la primera vez se sugiere girarlo.
 
 Controles:
   Clic / Espacio / Intro  avanzar el texto
   1, 2, 3                 elegir una opción
-  E                       mostrar todas las zonas interactivas (botón del ojo)
   I                       abrir la mochila (objetos y diario)
   Esc                     cerrar paneles
 
@@ -107,7 +107,6 @@ Cómo se ven:
   · Al pasar el cursor, la luz sigue la forma de la puerta o del objeto y
     aparece un rótulo con el nombre y la acción («Entrar», «Examinar»,
     «Cerrada con llave»...).
-  · La tecla E (o el ojo) muestra todos los rótulos a la vez.
   · Durante los diálogos los marcadores se esconden.
 
 En el HTML de cada sala, cada zona tiene estas opciones:
@@ -223,3 +222,85 @@ Otros problemas:
   sala, y muestra la última sala en la que estuvo.
 · Si alguien abre directamente el enlace de una sala sin haber empezado,
   va a la portada para empezar desde el principio.
+
+
+8. DÓNDE ESTÁN LOS DIÁLOGOS (PARA CAMBIARLOS)
+---------------------------------------------
+
+  Qué                                           Archivo
+  Introducción en el bosque                     HorrorWay.html   (las listas «textos»)
+  Salón                                         cabana-interior.html
+  Pasillo central / pasillo de arriba           PasilloCentro.html / PasilloArriba.html
+  Habitación 1 / Habitación 2                   Habitacion1.html / Habitacion2.html
+  Cocina / sótano                               Cocina.html / Sotano.html
+  Escalera del ático / ático                    SubirAtico.html / Atico.html
+  Jardín, entrada y cementerio                  Jardin.html
+  La tumba y los tres finales (con epílogos)    TumbaMisteriosa.html
+                                                (finalVerdadero, finalNormal, finalMalo)
+  Hojas, objetos de la mochila y el texto       js/datos.js  (NOTAS, OBJETOS, FINALES)
+  de las pantallas de final
+
+  Cada línea que se ve en el juego es una de estas:
+    await j.decir('...');      monólogo del protagonista
+    await j.accion('(...)');   acción, en cursiva y entre paréntesis
+    await j.murmullo('...');   murmullo, más bajo
+    await j.voz('...');        una voz (Elia: { quien: 'Elia', estilo: 'nina' })
+    j.elegir('Pregunta', [ { texto: 'Opción', valor: '...' } ])   decisión
+    j.objetivo('...');         cambia el objetivo que ve el jugador
+
+  Para no romper nada:
+  · Cambia solo el texto que está entre las comillas simples ' '.
+  · No uses el apóstrofo ' dentro del texto. Para citar, usa «comillas
+    españolas» o "comillas dobles".
+  · Para añadir una línea, copia una línea entera (con su await y su ;)
+    y cambia el texto.
+  · Si una sala se queda en negro después de un cambio, pulsa F12 →
+    Consola: te dice el archivo y la línea donde falta una comilla.
+
+
+9. SONIDOS E IMÁGENES QUE PUEDES AÑADIR
+---------------------------------------
+
+  audio/Respiracion.mp3   Respiración agitada (suena con el corazón a más
+                          de 120 lpm). Mientras no exista, el juego genera
+                          una. Busca «heavy breathing scared» en Pixabay
+                          (gratis) o Freesound (CC0): 10–30 segundos, sin
+                          silencios al principio ni al final.
+  images/CasaProtagonista.jpg        Epílogo del final «La nana»: la casa
+                                     del protagonista, al amanecer.
+  images/HabitacionProtagonista.jpg  Epílogo del final «La nana»: su
+                                     habitación, de noche, con un rincón
+                                     oscuro a la derecha.
+  Mientras no existan, en su lugar se ve un fondo oscuro. Guárdalas a 1920
+  píxeles de ancho. No hace falta ningún HTML nuevo: el cambio de imagen se
+  hace dentro de TumbaMisteriosa.html con j.fondo('images/...').
+
+  Las letras manuscritas de las hojas están en fonts/ (licencia libre OFL).
+
+
+10. OBJETIVOS Y VELOCIDAD
+-------------------------
+
+· El jugador siempre tiene un objetivo («Encuentra otra salida», «Baja al
+  sótano»...). Sale como aviso cuando cambia y se puede consultar en la
+  mochila y en el menú. Se cambia con j.objetivo('...') en cada sala.
+· Los cambios de sala tardan menos de un segundo. Mientras se juega, el
+  navegador descarga en segundo plano las demás salas e imágenes (lista
+  PRECARGA de js/datos.js), así que el primer paso por cada sala también
+  es rápido. Si añades una sala o una imagen nueva, añádela a esa lista.
+
+
+11. LA LINTERNA DEL SÓTANO
+--------------------------
+
+· En el ordenador, la luz sigue al ratón.
+· En el móvil, la luz sigue al propio teléfono (giroscopio): girarlo a los
+  lados mueve la luz a los lados, y subirlo o bajarlo la mueve arriba y
+  abajo, como una linterna de verdad. Si se gira más allá del borde, el
+  centro se desplaza con el móvil y la luz no se pierde.
+· En iPhone, el navegador pide permiso para usar el movimiento la primera
+  vez que se toca la pantalla en el sótano. Si se rechaza, o el móvil no
+  tiene giroscopio, la luz sigue al dedo.
+· Para cambiar lo sensible que es, en js/motor.js busca «RANGO_X» y
+  «RANGO_Y»: son los grados que hay que girar el móvil para llegar al borde
+  (menos grados = más sensible).

@@ -124,12 +124,11 @@
     function pedirPantallaCompleta() {
         const raiz = document.documentElement;
         if (document.fullscreenElement || !raiz.requestFullscreen) return;
-        raiz.requestFullscreen({ navigationUI: 'hide' }).then(() => {
-            try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* nada */ }
-        }).catch(() => { /* el navegador no lo permite */ });
+        raiz.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* el navegador no lo permite */ });
     }
     function intentarPantallaCompleta() {
         if (!ajustes.pantallaCompleta || document.fullscreenElement) return;
+        if (window.innerWidth < window.innerHeight) return;   // en vertical no hace falta
         try { if (sessionStorage.getItem('hw_sin_pantalla_completa')) return; } catch (e) { /* nada */ }
         pedirPantallaCompleta();
     }
@@ -354,7 +353,79 @@
                 });
             },
 
+            zumbido(salida, v) {     // chisporroteo eléctrico cuando falla la luz
+                const t = ctx.currentTime;
+                for (let i = 0; i < 5; i++) {
+                    const ini = t + i * 0.09 + Math.random() * 0.05;
+                    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 100 + Math.random() * 20;
+                    const f = filtro('bandpass', 900, 2); const g = ganancia(0); envolvente(g, ini, 0.005, 0.35 * v, 0.06);
+                    o.connect(f).connect(g).connect(salida); o.start(ini); o.stop(ini + 0.12);
+                    const s = ruido(0.06); const fs = filtro('highpass', 3000); const gs = ganancia(0); envolvente(gs, ini, 0.002, 0.4 * v, 0.03);
+                    s.connect(fs).connect(gs).connect(salida); s.start(ini); s.stop(ini + 0.06);
+                }
+            },
+            pasos(salida, v) {       // cuatro pasos lentos sobre madera
+                const t = ctx.currentTime;
+                for (let i = 0; i < 4; i++) {
+                    const ini = t + i * 0.62 + Math.random() * 0.06;
+                    golpeSeco(salida, ini, (0.35 + i * 0.12) * v, 380);
+                    const s = ruido(0.3); const f = filtro('bandpass', 1400, 6); const g = ganancia(0); envolvente(g, ini + 0.03, 0.02, 0.08 * v, 0.2);
+                    s.connect(f).connect(g).connect(salida); s.start(ini); s.stop(ini + 0.3);
+                }
+            },
+            chillido(salida, v) {    // golpe de terror: cuerdas disonantes y un grito agudo
+                const t = ctx.currentTime;
+                [1046, 1108, 1174, 1568].forEach((fr, i) => {
+                    const o = ctx.createOscillator(); o.type = 'sawtooth';
+                    o.frequency.setValueAtTime(fr * 0.94, t); o.frequency.exponentialRampToValueAtTime(fr * 1.03, t + 0.5);
+                    const vib = ctx.createOscillator(); vib.frequency.value = 7 + i; const vg = ganancia(fr * 0.012);
+                    vib.connect(vg).connect(o.frequency);
+                    const f = filtro('bandpass', fr * 1.5, 1.5);
+                    const g = ganancia(0); envolvente(g, t, 0.02, 0.16 * v, 1.1);
+                    o.connect(f).connect(g).connect(salida); o.start(t); vib.start(t); o.stop(t + 1.4); vib.stop(t + 1.4);
+                });
+                const s = ruido(0.6); const fs = filtro('highpass', 2000); const gs = ganancia(0); envolvente(gs, t, 0.005, 0.5 * v, 0.5);
+                s.connect(fs).connect(gs).connect(salida); s.start(t); s.stop(t + 0.6);
+            },
+
             /* ----- Sonidos en bucle: devuelven { parar(ms) } ----- */
+            respiracion(salida, v) { // respiración agitada (si no hay audio/Respiracion.mp3)
+                const g = ganancia(0); g.connect(salida);
+                g.gain.linearRampToValueAtTime(v, ctx.currentTime + 1);
+                let activo = true; let tSig = ctx.currentTime + 0.1;
+                const soplo = (ini, dur, f0, f1, amp) => {
+                    const s = ruido(dur + 0.05); const f = filtro('bandpass', f0, 1.3);
+                    f.frequency.setValueAtTime(f0, ini); f.frequency.linearRampToValueAtTime(f1, ini + dur);
+                    const ge = ganancia(0);
+                    ge.gain.setValueAtTime(0.0001, ini);
+                    ge.gain.exponentialRampToValueAtTime(amp, ini + dur * 0.35);
+                    ge.gain.exponentialRampToValueAtTime(0.0001, ini + dur);
+                    s.connect(f).connect(ge).connect(g); s.start(ini); s.stop(ini + dur + 0.05);
+                };
+                const prog = setInterval(() => {
+                    if (!activo) return;
+                    while (tSig < ctx.currentTime + 0.4) {
+                        const r = 0.85 + Math.random() * 0.2;
+                        soplo(tSig, 0.36 * r, 650, 1250, 0.9);            // inspirar
+                        soplo(tSig + 0.4 * r, 0.52 * r, 900, 420, 1.1);   // espirar
+                        tSig += 1.0 * r;
+                    }
+                }, 100);
+                return {
+                    parar(ms) {
+                        activo = false; clearInterval(prog);
+                        const t = ctx.currentTime;
+                        g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+                        g.gain.linearRampToValueAtTime(0, t + Math.max(0.01, (ms || 0) / 1000));
+                        setTimeout(() => g.disconnect(), (ms || 0) + 1500);
+                    },
+                    volumen(nv, ms) {
+                        const t = ctx.currentTime;
+                        g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+                        g.gain.linearRampToValueAtTime(nv, t + (ms || 300) / 1000);
+                    }
+                };
+            },
             cajaMusica(salida, v, op) {
                 const g = ganancia(1); g.connect(salida);
                 const pulso = op && op.desafinada ? 0.5 : 0.4;
@@ -540,7 +611,6 @@
 
     const SVG_CORAZON = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.6 2.3 4.5 6.2 4.5c2.2 0 3.6 1.2 4.4 2.5h2.8c.8-1.3 2.2-2.5 4.4-2.5 3.9 0 5.8 4.1 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
     const SVG_MOCHILA = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M16 22c0-8 7-12 16-12s16 4 16 12v32H16z" fill="currentColor" fill-opacity=".15"/><path d="M24 10V6h16v4M16 34h32M26 34v8h12v-8"/></svg>';
-    const SVG_OJO = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 32s10-16 28-16 28 16 28 16-10 16-28 16S4 32 4 32z"/><circle cx="32" cy="32" r="8" fill="currentColor" fill-opacity=".35"/></svg>';
     const SVG_MENU = '<svg viewBox="0 0 64 64" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M14 18h36M14 32h36M14 46h36"/></svg>';
 
     function construirInterfaz() {
@@ -554,10 +624,13 @@
         UI.velo = crear('div', 'hw-velo', UI.escenario);
         crear('div', 'hw-vineta', UI.escenario);
         UI.zonas = crear('div', '', UI.escenario);
-        if (ajustes.marcadores === false) b.classList.add('hw-sin-marcas');
-        // En un móvil en vertical la imagen se recorta demasiado: se pide girarlo
-        crear('div', '', b, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M3 9a9 9 0 0 1 3-5M21 15a9 9 0 0 1-3 5"/><path d="M6 4H3.5V1.5M18 20h2.5v2.5"/></svg>' +
-            '<p>Gira el móvil</p><span>Horror Way se juega en horizontal</span>').id = 'hw-girar';
+        if (ajustes.marcadores === false && !ES_TACTIL) b.classList.add('hw-sin-marcas');
+        // En un móvil en vertical se juega igual; solo se sugiere girarlo, una vez por sesión
+        if (ES_TACTIL && window.innerWidth < window.innerHeight) {
+            let yaDicho = false;
+            try { yaDicho = !!sessionStorage.getItem('hw_consejo_girar'); sessionStorage.setItem('hw_consejo_girar', '1'); } catch (e) { /* nada */ }
+            if (!yaDicho) setTimeout(() => aviso(ICONO_GIRAR, 'Consejo: gira el móvil para verlo más grande'), 2500);
+        }
 
         UI.linterna = crear('div', '', b); UI.linterna.id = 'hw-linterna';
         UI.sombras = crear('div', '', b); UI.sombras.id = 'hw-sombras';
@@ -573,26 +646,25 @@
         UI.corazon.id = 'hw-corazon';
 
         UI.botones = crear('div', '', b); UI.botones.id = 'hw-botones';
-        UI.botonOjo = crear('button', 'hw-boton-icono', UI.botones, SVG_OJO);
-        UI.botonOjo.title = 'Examinar la escena (E)';
         UI.botonMochila = crear('button', 'hw-boton-icono', UI.botones, SVG_MOCHILA + '<img src="images/mochila.png" alt="" onerror="this.remove()"><span class="hw-contador"></span>');
         UI.botonMochila.title = 'Mochila (I)';
         UI.botonMenu = crear('button', 'hw-boton-icono', UI.botones, SVG_MENU);
         UI.botonMenu.title = 'Opciones';
 
         UI.mochila = crear('div', '', b,
-            '<h3>Mochila</h3><div class="hw-pestanas"><button class="hw-pestana hw-activa" data-p="objetos">Objetos</button>' +
+            '<h3>Mochila</h3><p class="hw-objetivo"></p><div class="hw-pestanas"><button class="hw-pestana hw-activa" data-p="objetos">Objetos</button>' +
             '<button class="hw-pestana" data-p="diario">Diario</button></div><div class="hw-contenido"></div>');
         UI.mochila.id = 'hw-mochila';
 
         UI.menu = crear('div', '', b,
+            '<p class="hw-objetivo"></p>' +
             '<label>Volumen<input type="range" min="0" max="1" step="0.05"></label>' +
-            '<label class="hw-casilla"><input type="checkbox" data-ajuste="marcadores"> Mostrar siempre los marcadores</label>' +
+            (ES_TACTIL ? '' : '<label class="hw-casilla"><input type="checkbox" data-ajuste="marcadores"> Mostrar siempre los marcadores</label>') +
             '<label class="hw-casilla"><input type="checkbox" data-ajuste="pantallaCompleta"> Pantalla completa</label>' +
             '<button data-accion="titulo">Guardar y salir al título</button>' +
             '<p>' + (ES_TACTIL
-                ? 'Toca la pantalla para avanzar el texto. El ojo muestra los lugares que se pueden examinar.<br>'
-                : 'Clic o Espacio: avanzar el texto · E: examinar · I: mochila · Esc: cerrar.<br>') +
+                ? 'Toca la pantalla para avanzar el texto y los aros de luz para examinar o moverte.<br>'
+                : 'Clic o Espacio: avanzar el texto · I: mochila · Esc: cerrar.<br>') +
             'La partida se guarda sola en cada sala.</p>');
         UI.menu.id = 'hw-menu';
 
@@ -616,12 +688,82 @@
         window.addEventListener('resize', ajustarEscenario);
     }
 
+    /* ---------- Linterna con el giroscopio (móvil y tableta) ----------
+       La luz apunta hacia donde apunta la parte de atrás del teléfono, como
+       una linterna de verdad: girar el móvil a los lados la mueve a los lados
+       y subirlo o bajarlo la mueve arriba y abajo. Si el móvil se gira más
+       allá del borde, el centro se desplaza con él, así la luz nunca se pierde.
+       En iPhone el navegador pide permiso con el primer toque.               */
+    const Giro = {
+        activo: false,
+        pedido: false,
+        base: null,
+        x: 50, y: 55, tx: 50, ty: 55,
+        guiadaHasta: 0,
+        RANGO_X: 28,   // grados a cada lado para llegar al borde
+        RANGO_Y: 20,
+        preparar() {
+            if (!ES_TACTIL || this.pedido || !window.DeviceOrientationEvent) return;
+            this.pedido = true;
+            // Se escucha desde ya: en Android los datos llegan sin pedir nada
+            window.addEventListener('deviceorientation', (e) => this.leer(e));
+            requestAnimationFrame(() => this.paso());
+            // En iPhone (y algunos navegadores) hay que pedir permiso con un toque;
+            // hasta entonces no llegan datos y la linterna sigue al dedo
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                const pedir = () => {
+                    try { DeviceOrientationEvent.requestPermission().catch(() => { /* sin permiso */ }); } catch (err) { /* nada */ }
+                };
+                document.addEventListener('click', pedir, { once: true, capture: true });
+            }
+        },
+        leer(e) {
+            if (e.alpha == null || e.beta == null || e.gamma == null) return;
+            const r = Math.PI / 180;
+            const cA = Math.cos(e.alpha * r), sA = Math.sin(e.alpha * r);
+            const cB = Math.cos(e.beta * r), sB = Math.sin(e.beta * r);
+            const cG = Math.cos(e.gamma * r), sG = Math.sin(e.gamma * r);
+            // Dirección hacia la que apunta la parte de atrás del teléfono (este, norte, arriba)
+            const fx = -(cG * sA * sB + cA * sG);
+            const fy = -(sA * sG - cA * cG * sB);
+            const fz = -cB * cG;
+            const giro = Math.atan2(fx, fy) / r;                              // a los lados
+            const alto = Math.asin(Math.max(-1, Math.min(1, fz))) / r;        // arriba y abajo
+            if (!this.base) this.base = { giro, alto };
+            let dx = ((giro - this.base.giro + 540) % 360) - 180;
+            let dy = alto - this.base.alto;
+            const mx = this.RANGO_X, my = this.RANGO_Y;
+            if (dx > mx) { this.base.giro += dx - mx; dx = mx; } else if (dx < -mx) { this.base.giro += dx + mx; dx = -mx; }
+            if (dy > my) { this.base.alto += dy - my; dy = my; } else if (dy < -my) { this.base.alto += dy + my; dy = -my; }
+            this.tx = 50 + (dx / mx) * 45;
+            this.ty = 55 - (dy / my) * 42;
+            this.activo = true;
+        },
+        paso() {
+            requestAnimationFrame(() => this.paso());
+            if (!this.activo || !UI.linterna || !UI.linterna.classList.contains('hw-activa')) return;
+            if (performance.now() < this.guiadaHasta) return;
+            this.x += (this.tx - this.x) * 0.18;
+            this.y += (this.ty - this.y) * 0.18;
+            UI.linterna.style.setProperty('--lx', this.x.toFixed(2) + '%');
+            UI.linterna.style.setProperty('--ly', this.y.toFixed(2) + '%');
+        },
+        // Un susto dirige la luz durante un momento; después vuelve a seguir al móvil
+        guiar(ms) { this.guiadaHasta = performance.now() + ms; },
+        // La posición actual del móvil pasa a ser el centro
+        recentrar() { this.base = null; }
+    };
+
     /* ---------- Escenario con la proporción de la imagen ---------- */
     let proporcion = 16 / 9;
     function ajustarEscenario() {
         const vw = window.innerWidth; const vh = window.innerHeight;
+        // Móvil en vertical: la imagen se ve entera (con franjas negras) en vez de recortada
+        const vertical = ES_TACTIL && vw < vh;
+        document.body.classList.toggle('hw-vertical', vertical);
         let w, h;
-        if (vw / vh > proporcion) { w = vw; h = vw / proporcion; } else { h = vh; w = vh * proporcion; }
+        if (vertical) { w = vw; h = vw / proporcion; }
+        else if (vw / vh > proporcion) { w = vw; h = vw / proporcion; } else { h = vh; w = vh * proporcion; }
         UI.escenario.style.width = w + 'px';
         UI.escenario.style.height = h + 'px';
     }
@@ -690,7 +832,18 @@
             if (Math.random() < 0.25) this.guardar();
         },
         guardar() { if (partida) { partida.corazon = this.valor; partida.corazonBase = this.base; guardar(); } },
+        // Respiración agitada: empieza en pánico (120 lpm) y se calma por debajo de 105
+        resp: null,
+        respirar() {
+            const v = this.valor;
+            if (finalMostrado || document.hidden) { if (this.resp) { this.resp.parar(800); this.resp = null; } return; }
+            if (v >= 120 && !this.resp) this.resp = Sonido.bucle('respiracion', { volumen: 0.12 });
+            if (!this.resp) return;
+            if (v < 105) { this.resp.parar(2500); this.resp = null; }
+            else this.resp.volumen(limitar((v - 100) / 85, 0.1, 0.75), 900);
+        },
         pintar() {
+            this.respirar();
             if (!UI.corazon) return;
             const v = this.valor;
             const estado = v >= 120 ? 'panico' : v >= 90 ? 'nervioso' : 'calma';
@@ -769,8 +922,10 @@
     };
 
     /* ---------- Decisiones ---------- */
-    function elegir(pregunta, opciones) {
+    // extra: { tiempo: 12000, alAcabar: 'huir' } → si no elige a tiempo, se elige 'huir'
+    function elegir(pregunta, opciones, extra) {
         return new Promise((res) => {
+            let reloj = null;
             if (pregunta) {
                 Dialogo.mostrar('monologo');
                 UI.dialogo.querySelector('.hw-texto').textContent = pregunta;
@@ -778,6 +933,7 @@
             UI.opciones.innerHTML = '';
             const validas = opciones.filter((o) => o.si === undefined || o.si);
             const terminar = (valor) => {
+                clearTimeout(reloj);
                 UI.opciones.classList.remove('hw-visible');
                 UI.opciones.innerHTML = '';
                 document.removeEventListener('keydown', teclas, true);
@@ -796,6 +952,11 @@
             };
             document.addEventListener('keydown', teclas, true);
             eleccionActiva = true;
+            if (extra && extra.tiempo) {
+                const barra = crear('div', 'hw-tiempo', UI.opciones, '<i></i>');
+                barra.querySelector('i').style.animationDuration = extra.tiempo + 'ms';
+                reloj = setTimeout(() => terminar(extra.alAcabar), extra.tiempo);
+            }
             UI.opciones.classList.add('hw-visible');
         });
     }
@@ -810,9 +971,10 @@
             UI.nota.innerHTML = '';
             const papel = crear('div', 'hw-papel hw-' + estilo, UI.nota);
             if (nota.titulo) crear('h2', '', papel).textContent = nota.titulo;
+            if (nota.titular) crear('h3', 'hw-titular', papel).textContent = nota.titular;   // titular del periódico
             const cuerpo = crear('div', '', papel); cuerpo.textContent = nota.texto;
             if (nota.firma) crear('span', 'hw-firma', papel).textContent = nota.firma;
-            crear('span', 'hw-cerrar-nota', papel).textContent = 'clic para cerrar';
+            crear('span', 'hw-cerrar-nota', papel).textContent = ES_TACTIL ? 'toca para cerrar' : 'clic para cerrar';
             UI.nota.classList.add('hw-visible');
             const abierta = performance.now();
             const cerrar = () => {
@@ -838,6 +1000,9 @@
     }
 
     /* ---------- Avisos ---------- */
+    const ICONO_GIRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M3 9a9 9 0 0 1 3-5M21 15a9 9 0 0 1-3 5"/></svg>';
+    const ICONO_OBJETIVO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg>';
+
     function aviso(icono, texto, color) {
         const a = crear('div', 'hw-aviso', UI.avisos, icono || '');
         if (color) a.style.color = color;
@@ -852,8 +1017,16 @@
        MOCHILA
        ================================================================= */
     let pestana = 'objetos';
+    function pintarObjetivo() {
+        document.querySelectorAll('.hw-objetivo').forEach((el) => {
+            el.textContent = partida && partida.objetivo ? 'Objetivo: ' + partida.objetivo : '';
+            el.hidden = !(partida && partida.objetivo);
+        });
+    }
+
     function pintarMochila() {
         if (!UI.mochila || !partida) return;
+        pintarObjetivo();
         const cont = UI.mochila.querySelector('.hw-contenido');
         UI.botonMochila.querySelector('.hw-contador').textContent = partida.inventario.length || '';
         UI.mochila.querySelectorAll('.hw-pestana').forEach((p) => p.classList.toggle('hw-activa', p.dataset.p === pestana));
@@ -883,7 +1056,7 @@
                 const nota = D.NOTAS[id];
                 const li = crear('li', '', ul);
                 const btn = crear('button', '', li);
-                btn.textContent = nota.titulo;
+                btn.textContent = nota.nombre || nota.titulo;
                 crear('small', '', btn).textContent = nota.lugar || '';
                 btn.addEventListener('click', (e) => { e.stopPropagation(); cerrarPaneles(); mostrarPapel(nota); });
             });
@@ -902,7 +1075,9 @@
         UI.mochila.classList.remove('hw-visible');
         UI.menu.classList.toggle('hw-visible');
         UI.menu.querySelector('input[type=range]').value = ajustes.volumen;
-        UI.menu.querySelector('[data-ajuste=marcadores]').checked = ajustes.marcadores !== false;
+        pintarObjetivo();
+        const casillaMarcas = UI.menu.querySelector('[data-ajuste=marcadores]');
+        if (casillaMarcas) casillaMarcas.checked = ajustes.marcadores !== false;
         UI.menu.querySelector('[data-ajuste=pantallaCompleta]').checked = !!ajustes.pantallaCompleta;
     }
     function cerrarPaneles() { UI.mochila.classList.remove('hw-visible'); UI.menu.classList.remove('hw-visible'); }
@@ -917,9 +1092,12 @@
         }
         pintarMochila(); saltarBoton(UI.botonMochila);
     }
-    function quitar(id) {
-        if (!partida) return;
+    // quitar('llave_cocina', { usado: true }) muestra el aviso "Usado: Llave antigua"
+    function quitar(id, op) {
+        if (!partida || !partida.inventario.includes(id)) return;
         partida.inventario = partida.inventario.filter((x) => x !== id); guardar(); pintarMochila();
+        const o = D.OBJETOS[id];
+        if (op && op.usado && o) aviso(o.icono, 'Usado: ' + o.nombre, '#8a7a66');
     }
 
     /* =================================================================
@@ -1000,13 +1178,6 @@
     }
     function ocultarEtiqueta() { UI.etiqueta.classList.remove('hw-visible'); }
 
-    function revelarZonas() {
-        if (ocupado) return;
-        const els = UI.zonas.querySelectorAll('.hw-zona:not(.hw-oculta)');
-        els.forEach((el) => el.classList.add('hw-revelada'));
-        clearTimeout(revelarZonas.t);
-        revelarZonas.t = setTimeout(() => els.forEach((el) => el.classList.remove('hw-revelada')), 3500);
-    }
 
     async function pulsarZona(z) {
         if (ocupado || MODO_EDITOR || finalMostrado) return;
@@ -1031,15 +1202,55 @@
     /* =================================================================
        SOMBRAS Y APARICIONES
        ================================================================= */
-    const SVG_SOMBRA =
-        '<svg viewBox="0 0 200 500" preserveAspectRatio="xMidYMax meet"><defs>' +
-        '<linearGradient id="hwGradSombra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="1"/>' +
-        '<stop offset=".7" stop-color="#030303" stop-opacity=".97"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
-        '<filter id="hwHumo" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7"/>' +
-        '<feDisplacementMap in="SourceGraphic" scale="14"/><feGaussianBlur stdDeviation="2.2"/></filter>' +
-        '<filter id="hwBrillo" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
-        '<path filter="url(#hwHumo)" fill="url(#hwGradSombra)" d="M100,16 C123,16 135,38 134,62 C133,84 121,98 113,104 C141,110 161,122 167,150 C173,190 177,250 179,330 C180,352 174,364 168,354 C162,300 156,240 151,202 C151,262 149,332 147,420 C141,470 121,500 100,500 C79,500 59,470 53,420 C51,332 49,262 49,202 C44,240 38,300 32,354 C26,364 20,352 21,330 C23,250 27,190 33,150 C39,122 59,110 87,104 C79,98 67,84 66,62 C65,38 77,16 100,16 Z"/>' +
-        '<g class="hw-ojos" filter="url(#hwBrillo)"><ellipse cx="87" cy="60" rx="6" ry="3.2" fill="#ff1a1a"/><ellipse cx="113" cy="60" rx="6" ry="3.2" fill="#ff1a1a"/></g></svg>';
+    // Cada sombra lleva sus propios id (puede haber varias a la vez)
+    let idSombra = 0;
+    function svgSombra() {
+        const n = ++idSombra;
+        return '<svg viewBox="0 0 200 520" preserveAspectRatio="xMidYMax meet"><defs>' +
+            '<linearGradient id="hwFundido' + n + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/>' +
+            '<stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>' +
+            '<mask id="hwMascara' + n + '"><rect x="-60" y="-20" width="320" height="560" fill="url(#hwFundido' + n + ')"/></mask>' +
+            // Humo: el contorno se deforma y se mueve todo el rato
+            '<filter id="hwHumo' + n + '" x="-40%" y="-20%" width="180%" height="140%">' +
+            '<feTurbulence type="fractalNoise" baseFrequency=".028 .055" numOctaves="2" seed="' + (3 + n) + '">' +
+            '<animate attributeName="baseFrequency" dur="7s" values=".028 .055;.036 .07;.028 .055" repeatCount="indefinite"/></feTurbulence>' +
+            '<feDisplacementMap in="SourceGraphic" scale="12"><animate attributeName="scale" dur="2.6s" values="8;15;8" repeatCount="indefinite"/></feDisplacementMap>' +
+            '<feGaussianBlur stdDeviation="2.3"/></filter>' +
+            '<filter id="hwBrillo' + n + '" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2.6" result="b"/>' +
+            '<feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+            '<g mask="url(#hwMascara' + n + ')"><g class="hw-cuerpo" filter="url(#hwHumo' + n + ')" fill="#030303" stroke="#030303" stroke-linecap="round" stroke-linejoin="round">' +
+            '<ellipse cx="97" cy="46" rx="18" ry="25" transform="rotate(-12 97 46)" stroke="none"/>' +                       // cabeza ladeada
+            '<path stroke="none" d="M89 64 L105 62 L108 88 L86 88 Z"/>' +                                                    // cuello
+            '<path stroke="none" d="M60 100 C72 86 128 86 140 100 C148 142 142 204 134 262 C142 332 158 420 174 520 L26 520 C42 420 58 332 66 262 C58 204 52 142 60 100 Z"/>' +
+            '<path fill="none" stroke-width="10" d="M66 102 C50 152 44 222 41 300 C39 330 37 350 35 372"/>' +                // brazos larguísimos
+            '<path fill="none" stroke-width="10" d="M134 102 C150 152 157 222 160 300 C162 330 164 350 166 372"/>' +
+            '<path fill="none" stroke-width="3" d="M35 372 L27 404 M35 372 L32 411 M36 372 L40 409 M37 370 L46 399"/>' +    // dedos
+            '<path fill="none" stroke-width="3" d="M166 372 L174 404 M166 372 L169 411 M165 372 L161 409 M164 370 L155 399"/>' +
+            '</g></g>' +
+            '<g class="hw-ojos" filter="url(#hwBrillo' + n + ')">' +
+            '<ellipse cx="88" cy="46" rx="4.2" ry="2.3" fill="#ff1f1f" transform="rotate(-12 88 46)"/>' +
+            '<ellipse cx="106" cy="42" rx="4.2" ry="2.3" fill="#ff1f1f" transform="rotate(-12 106 42)"/></g></svg>';
+    }
+    const nuevaSombra = (clases) => crear('div', 'hw-sombra ' + (clases || ''), UI.sombras, '<div class="hw-aura"></div>' + svgSombra());
+
+    /* Coloca una sombra:
+       · Con op.suelo: sobre la imagen. x = % de la imagen, suelo = altura (%) donde
+         apoya los pies, alto = su altura en % de la imagen. Encaja en cualquier pantalla.
+       · Sin op.suelo: en la pantalla. x = % de la pantalla, escala 0.2 (lejos) a 1 (cerca). */
+    function colocarSombra(s, op, escDefecto) {
+        if (op.suelo != null) {
+            if (s.parentNode !== UI.escenario) UI.escenario.appendChild(s);
+            s.style.zIndex = 6;
+            s.style.left = (op.x != null ? op.x : 50) + '%';
+            s.style.height = (op.alto != null ? op.alto : 40) + '%';
+            s.style.bottom = (100 - op.suelo) + '%';
+        } else {
+            const esc = op.escala != null ? op.escala : escDefecto;
+            if (op.x != null || !s.style.left) s.style.left = (op.x != null ? op.x : 50) + '%';
+            s.style.height = (92 * esc) + 'vh';
+            s.style.bottom = ((1 - esc) * (op.horizonte != null ? op.horizonte : 24)) + 'vh';
+        }
+    }
 
     const SVG_NINA =
         '<svg viewBox="0 0 200 400"><defs><radialGradient id="hwGradNina" cx=".5" cy=".4" r=".7">' +
@@ -1058,10 +1269,11 @@
     async function sombra(tipo, op) {
         op = op || {};
         if (tipo === 'tenue') {
-            const s = crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            const s = nuevaSombra('hw-convulsa');
             s.querySelector('.hw-ojos').style.opacity = '0';
             const x = op.desde != null ? op.desde : 68;
             UI.linterna.style.setProperty('--lx', x + '%');
+            Giro.guiar(1700);
             Sonido.efecto('whoosh', { volumen: 0.9 });
             await animar(s, [
                 { left: x + '%', transform: 'translateX(-50%) scale(.32)', opacity: 0, filter: 'blur(4px)' },
@@ -1073,9 +1285,11 @@
             return;
         }
         if (tipo === 'grande') {
-            const s = crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            const s = nuevaSombra('hw-convulsa');
             s.style.height = '98vh';
+            Sonido.efecto('chillido', { volumen: 0.7 });
             UI.linterna.style.setProperty('--lx', '50%'); UI.linterna.style.setProperty('--ly', '40%');
+            Giro.guiar(2500);
             Sonido.efecto('boom', { volumen: 1 });
             sacudir();
             await animar(s, [
@@ -1093,7 +1307,7 @@
         }
         if (tipo === 'acecho') {
             if (sombraFija) sombraFija.remove();
-            const s = crear('div', 'hw-sombra hw-respira', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            const s = nuevaSombra('hw-respira hw-convulsa');
             s.style.height = op.alto || '80vh';
             sombraFija = s;
             await animar(s, [
@@ -1132,7 +1346,8 @@
             return;
         }
         if (tipo === 'ataque') {
-            const s = sombraFija || crear('div', 'hw-sombra', UI.sombras, '<div class="hw-aura"></div>' + SVG_SOMBRA);
+            const s = sombraFija || nuevaSombra();
+            Sonido.efecto('chillido', { volumen: 0.9 });
             sombraFija = null;
             Sonido.efecto('whoosh', { volumen: 1 });
             Sonido.efecto('boom', { volumen: 0.8 });
@@ -1152,6 +1367,84 @@
             Sonido.efecto('susurro', { volumen: 0.7 });
             await animar(r, [{ opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }], { duration: 550 });
             r.remove();
+            return;
+        }
+        if (tipo === 'parpadeo') {
+            // La luz falla y, entre parpadeo y parpadeo, la sombra aparece... y desaparece.
+            // x: posición en % de la pantalla · escala: 0.2 (lejos) a 1 (encima)
+            const s = nuevaSombra('hw-convulsa');
+            colocarSombra(s, op, 0.45);
+            s.style.transform = 'translateX(-50%)';
+            if (op.sinOjos) s.querySelector('.hw-ojos').style.opacity = '0';
+            Sonido.efecto('zumbido', { volumen: 0.55 });
+            UI.telon.style.transition = 'none';
+            const op1 = op.opacidad || 0.93;
+            const serie = [[0.93, 0, 90], [0, op1, 80], [0.95, 0, 140], [0.12, op1, 130], [0.9, 0, 80], [0.3, 0, 60], [0, 0, 0]];
+            for (const [telon, visible, ms] of serie) {
+                UI.telon.style.opacity = telon; s.style.opacity = visible;
+                if (ms) await esperar(ms + Math.random() * 60);
+            }
+            s.remove();
+            return;
+        }
+        if (tipo === 'cruzar') {
+            // Una figura cruza el fondo de la escena, rápida, sin ojos
+            const s = nuevaSombra();
+            s.querySelector('.hw-ojos').style.opacity = '0';
+            colocarSombra(s, Object.assign({}, op, { x: 0 }), 0.4);
+            const ida = op.haciaIzquierda ? ['112%', '-12%'] : ['-12%', '112%'];
+            Sonido.efecto('whoosh', { volumen: 0.35 });
+            await animar(s, [
+                { left: ida[0], transform: 'translateX(-50%)', opacity: 0 },
+                { opacity: 0.85, offset: 0.2 }, { opacity: 0.85, offset: 0.8 },
+                { left: ida[1], transform: 'translateX(-50%)', opacity: 0 }
+            ], { duration: op.duracion || 1300, easing: 'linear' });
+            s.remove();
+            return;
+        }
+        if (tipo === 'rincon') {
+            // Una sombra quieta en un rincón. Si se vuelve a llamar con más escala, se acerca.
+            const opc = Object.assign({ x: 84, horizonte: 20 }, op);
+            let s = sombraFija;
+            if (!s || !s.classList.contains('hw-sombra')) {
+                if (s) s.remove();
+                s = nuevaSombra('hw-respira hw-convulsa');
+                s.style.transform = 'translateX(-50%)';
+                colocarSombra(s, opc, 0.5);
+                s.style.opacity = '0';
+                sombraFija = s;
+                void s.offsetWidth;
+            }
+            const ms = opc.duracion || 2500;
+            s.style.transition = 'opacity ' + ms + 'ms ease, height ' + ms + 'ms ease-in-out, bottom ' + ms + 'ms ease-in-out, left ' + ms + 'ms ease-in-out';
+            colocarSombra(s, opc, 0.5);
+            s.style.opacity = String(op.opacidad != null ? op.opacidad : 0.8);
+            if (op.sinOjos) s.querySelector('.hw-ojos').style.opacity = '0';
+            await esperar(ms);
+            return;
+        }
+        if (tipo === 'espectros') {
+            // Figuras que cruzan despacio, unas oscuras y otras pálidas. No espera: siguen solas.
+            const fin = performance.now() + (op.duracion || 12000);
+            const lanzar = () => {
+                if (performance.now() > fin || finalMostrado) return;
+                const sinFondo = !UI.fondo.getAttribute('src') || UI.escenario.classList.contains('hw-sin-imagen');
+                const palido = op.palidos || sinFondo || Math.random() < 0.5;
+                const e = crear('div', 'hw-espectro' + (palido ? ' hw-palido' : ''), UI.sombras, svgSombra());
+                if (palido) e.querySelector('.hw-ojos').style.opacity = '0';
+                const esc = 0.3 + Math.random() * 0.5;
+                e.style.height = (90 * esc) + 'vh';
+                e.style.bottom = ((1 - esc) * 24) + 'vh';
+                const izq = Math.random() < 0.5;
+                const max = 0.25 + Math.random() * 0.3;
+                animar(e, [
+                    { left: izq ? '-10%' : '110%', opacity: 0 },
+                    { opacity: max, offset: 0.25 }, { opacity: max, offset: 0.75 },
+                    { left: izq ? '110%' : '-10%', opacity: 0 }
+                ], { duration: 7000 + Math.random() * 5000, easing: 'linear' }).then(() => e.remove());
+                setTimeout(lanzar, 1400 + Math.random() * 2400);
+            };
+            lanzar();
             return;
         }
         if (tipo === 'ocultar') {
@@ -1229,19 +1522,35 @@
     /* =================================================================
        NAVEGACIÓN
        ================================================================= */
+    /* Mientras se juega, el navegador descarga en segundo plano las demás
+       salas e imágenes. Así, al cambiar de sala, ya están y no hay que esperar. */
+    function precargarTodo() {
+        try { if (sessionStorage.getItem('hw_precargado')) return; sessionStorage.setItem('hw_precargado', '1'); } catch (e) { return; }
+        const lista = (D.PRECARGA || []).slice();
+        const siguiente = () => {
+            const url = lista.shift();
+            if (!url) return;
+            if (/\.(jpe?g|png|webp)$/i.test(url)) { const img = new Image(); img.onload = img.onerror = siguiente; img.src = url; }
+            else fetch(url).then(siguiente, siguiente);
+        };
+        const empezar = () => { siguiente(); siguiente(); };
+        if (window.requestIdleCallback) requestIdleCallback(empezar, { timeout: 4000 }); else setTimeout(empezar, 2500);
+    }
+
     async function irA(destino) {
         if (typeof destino === 'string' && destino.indexOf('vista:') === 0) { await cambiarVista(destino.slice(6)); return; }
         ocupado = true;
         document.body.classList.add('hw-ocupado', 'hw-sin-hud');
         Dialogo.ocultar(); cerrarPaneles(); ocultarEtiqueta();
-        Musica.parar(1300);
-        if (ambiente) { ambiente.parar(1300); ambiente = null; }
+        Musica.parar(700);
+        if (ambiente) { ambiente.parar(700); ambiente = null; }
         Corazon.guardar();
         UI.tituloSala.classList.remove('hw-visible');
-        zoom(1.35, 0.25);
-        await esperar(300);
+        zoom(1.25, 0.25);
+        await esperar(120);
+        UI.negro.style.transition = 'opacity 0.45s ease';
         UI.negro.style.opacity = '1';
-        await esperar(1250);
+        await esperar(480);
         cambiandoDePagina = true;
         location.href = destino;
         return nunca();
@@ -1254,14 +1563,17 @@
             Dialogo.ocultar();
             UI.tituloSala.classList.remove('hw-visible');
             zoom(1.12, 0.3);
+            UI.negro.style.transition = 'opacity 0.45s ease';
             UI.negro.style.opacity = '1';
-            await esperar(1150);
+            await esperar(500);
+            UI.negro.style.transition = '';
         }
         vistaActual = v;
         document.documentElement.style.setProperty('--luz', v.colorLuz || escenaActual.colorLuz || '255, 220, 150');
         UI.velo.style.setProperty('--oscuridad', v.oscuridad != null ? v.oscuridad : (escenaActual.oscuridad != null ? escenaActual.oscuridad : 0.3));
         UI.escenario.classList.toggle('hw-acercar', !!(v.acercar || escenaActual.acercar));
         UI.linterna.classList.toggle('hw-activa', !!(v.linterna || escenaActual.linterna));
+        if (v.linterna || escenaActual.linterna) Giro.preparar();   // en el móvil, la linterna sigue al teléfono
         await cargarFondo(v.fondo || escenaActual.fondo, v.fondoAlternativo || escenaActual.fondoAlternativo);
         pintarZonas();
 
@@ -1288,7 +1600,8 @@
             setTimeout(() => UI.tituloSala.classList.add('hw-visible'), 400);
             setTimeout(() => UI.tituloSala.classList.remove('hw-visible'), 3600);
         }
-        await esperar(900);
+        await esperar(450);
+        precargarTodo();
 
         const clave = escenaActual.id + ':' + id;
         J.primeraVisita = !partida.visitas[clave];
@@ -1301,6 +1614,7 @@
        API PARA LOS GUIONES (lo que reciben las funciones como "j")
        ================================================================= */
     const J = {
+        get giroscopio() { return Giro.activo; },
         primeraVisita: false,
         decir(textos, op) {
             const lista = Array.isArray(textos) ? textos : [textos];
@@ -1311,11 +1625,32 @@
         voz(texto, op) { return Dialogo.decir(texto, Object.assign({ estilo: 'voz', quien: '???' }, op)); },
         sistema(texto) { return Dialogo.decir(texto, { estilo: 'sistema', quien: 'Consejo' }); },
         ocultar() { Dialogo.ocultar(); },
-        elegir(pregunta, opciones) { return elegir(pregunta, opciones); },
+        elegir(pregunta, opciones, extra) { return elegir(pregunta, opciones, extra); },
+        // Cambia la imagen de fondo sin cambiar de página (null = negro)
+        async fondo(src, op) {
+            op = op || {};
+            const ms = op.ms || 1200;
+            UI.telon.style.transition = 'opacity ' + (ms / 1000) + 's ease'; UI.telon.style.opacity = '1';
+            await esperar(ms);
+            if (src) await cargarFondo(src);
+            else { UI.fondo.removeAttribute('src'); UI.fondo.style.opacity = '0'; UI.escenario.classList.remove('hw-sin-imagen'); }
+            UI.velo.style.background = '';   // por si antes hubo un amanecer
+            UI.velo.style.setProperty('--oscuridad', op.oscuridad != null ? op.oscuridad : 0.35);
+            UI.escenario.classList.remove('hw-acercar');
+            UI.escenario.style.transition = 'none'; zoom(op.zoom || 1.06, null); void UI.escenario.offsetWidth;
+            UI.escenario.style.transition = 'transform 14s ease-out, filter 1.4s ease'; zoom(1, null);
+            if (!op.negro) { UI.telon.style.opacity = '0'; await esperar(ms); }
+        },
         leerNota: leerNota,
         mostrar(id) { const n = D.NOTAS[id]; Sonido.efecto('papel', { volumen: 0.4 }); return n ? mostrarPapel(n) : Promise.resolve(); },
         dar: dar,
         quitar: quitar,
+        objetivo(texto) {
+            if (!partida || partida.objetivo === texto) return;
+            partida.objetivo = texto; guardar();
+            pintarObjetivo();
+            aviso(ICONO_OBJETIVO, 'Objetivo: ' + texto, '#e0b04a');
+        },
         tiene(id) { return !!partida && partida.inventario.includes(id); },
         flag(nombre) { return !!partida && !!partida.flags[nombre]; },
         marcar(nombre, valor) { partida.flags[nombre] = valor === undefined ? true : valor; guardar(); },
@@ -1386,7 +1721,8 @@
             UI.cursor.style.top = e.clientY + 'px';
             UI.etiqueta.style.left = e.clientX + 'px';
             UI.etiqueta.style.top = e.clientY + 'px';
-            if (UI.linterna.classList.contains('hw-activa') && !ocupado) {
+            // Con el giroscopio activo, el dedo no mueve la linterna (la mueve el móvil)
+            if (UI.linterna.classList.contains('hw-activa') && !ocupado && !(Giro.activo && e.pointerType !== 'mouse')) {
                 UI.linterna.style.setProperty('--lx', e.clientX + 'px');
                 UI.linterna.style.setProperty('--ly', e.clientY + 'px');
             }
@@ -1404,14 +1740,14 @@
         UI.dialogo.addEventListener('click', (e) => { e.stopPropagation(); Dialogo.avanzar(); });
 
         UI.botonMochila.addEventListener('click', (e) => { e.stopPropagation(); abrirMochila(); });
-        UI.botonOjo.addEventListener('click', (e) => { e.stopPropagation(); revelarZonas(); });
         UI.botonMenu.addEventListener('click', (e) => { e.stopPropagation(); abrirMenu(); });
         UI.mochila.addEventListener('click', (e) => {
             const p = e.target.closest('.hw-pestana');
             if (p) { pestana = p.dataset.p; pintarMochila(); }
         });
         UI.menu.querySelector('input[type=range]').addEventListener('input', (e) => Sonido.volumenGeneral(parseFloat(e.target.value)));
-        UI.menu.querySelector('[data-ajuste=marcadores]').addEventListener('change', (e) => {
+        const casillaMarcas = UI.menu.querySelector('[data-ajuste=marcadores]');
+        if (casillaMarcas) casillaMarcas.addEventListener('change', (e) => {
             ajustes.marcadores = e.target.checked;
             almacen.escribir(CLAVE_AJUSTES, ajustes);
             document.body.classList.toggle('hw-sin-marcas', !ajustes.marcadores);
@@ -1442,7 +1778,6 @@
             if (k === 'escape') { cerrarPaneles(); return; }
             if (document.body.classList.contains('hw-portada-activa') || finalMostrado) return;
             if (k === 'i') abrirMochila();
-            else if (k === 'e') revelarZonas();
         });
 
         // Si el navegador devuelve la página desde la caché (botón "atrás"), recargamos

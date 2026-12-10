@@ -36,7 +36,10 @@
                 j.base(82);
                 j.corazon(92);
                 await j.accion('(Bajo los escalones. Cada uno cruje bajo mis pies.)');
-                await j.decir('Es aún peor de lo que imaginaba. Solo veo lo que alcanza la linterna.');
+                await j.decir('Huele a humedad y a cera quemada. Solo veo lo que alcanza la linterna.');
+                if (window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+                    await j.sistema('Mueve el móvil para apuntar con la linterna, como si la llevaras en la mano. Si no responde, arrastra el dedo por la pantalla.');
+                }
             }
         },
 
@@ -52,24 +55,25 @@
                     await j.accion('(Entre tarros rotos y frascos sin etiqueta hay una hoja doblada.)');
                     await j.leerNota('pagina2');
                     j.marcar('portazo');
+                    j.objetivo('Sal del sótano.');
 
                     // PORTAZO
                     j.corazon(138, 6000);
                     await j.efecto('portazo');
                     await j.accion('(Arriba, la puerta del sótano se cierra de un golpe.)');
-                    await j.accion('(Subo corriendo e intento abrirla.)');
+                    await j.accion('(Subo corriendo y tiro del picaporte con todas mis fuerzas.)');
                     j.sonido('cerrada');
-                    await j.decir('¡No, no! ¡La puerta! ¡Está cerrada! ¡No puedo...!');
+                    await j.decir('¡No, no, no! ¡Ábrete! ¡Ábrete!');
 
                     // JUMPSCARE 1: sombra tenue y alargada que se acerca
                     await j.accion('(Volteo hacia las escaleras.)');
                     j.ocultar();
                     j.corazon(160, 6000);
                     await j.sombra('tenue', { desde: 22 });
-                    await j.decir('¡Agh! ¡Aléjate de mí!');
+                    await j.decir('¡Aléjate de mí!');
 
                     // JUMPSCARE 2: sombra grande con ojos rojos
-                    await j.accion('(La sombra se desvanece. Me obligo a darme la vuelta.)');
+                    await j.accion('(Se desvanece. Me obligo a darme la vuelta.)');
                     j.ocultar();
                     await j.esperar(500);
                     j.corazon(176, 7000);
@@ -79,7 +83,8 @@
                     j.musica.parar(150);
                     await j.esperar(600);
                     await j.decir('......', { auto: 2000 });
-                    await j.murmullo('No puede ser real. No es real. Es la oscuridad, el pánico. Solo es... la casa.');
+                    await j.murmullo('No es real. Es la oscuridad. Es el miedo. No es real.');
+                    await j.decir('«La encerramos abajo»... Aquí. La encerraron aquí abajo.');
                     j.musica.reanudar(4000);
                     j.marcar('sombras_vistas');
                     await j.accion('(Donde estaba la sombra, algo brilla en el suelo.)');
@@ -93,18 +98,20 @@
                     await j.leerNota('pagina3');
                     j.marcar('pagina3');
                     j.dar('llave_atico');
-                    await j.decir('Una llave... la del ático, según la etiqueta.');
-                    await j.decir('¿El cementerio? ¿Un conjuro? ¿Qué demonios hicieron en esta casa?');
-                    await j.decir('«La niña se ha ido»... La nota de la muñeca. La escribió una niña.');
+                    await j.decir('Una llave con una etiqueta: «Ático».');
+                    await j.decir('La niña desapareció a las 3:10 y sus padres le hicieron una tumba vacía. Ahí fuera, en el cementerio.');
+                    if (j.tiene('muneca') || j.tiene('puppet')) await j.decir('Y para acabar con esto necesitaban a Puppet. La figurita que llevo en la mochila.');
+                    else await j.decir('Y para acabar con esto necesitaban a Puppet. La niña lo escondió en algún sitio.');
+                    j.objetivo('Sube al ático con la llave del ático (pasillo de arriba, al fondo).');
                 }
             },
             {
                 id: 'circulo', nombre: 'Marcas en el suelo', tipo: 'examinar', forma: 'elipse',
                 x: 30, y: 80, w: 34, h: 16,
                 async accion(j) {
-                    await j.decir('Un círculo pintado en el suelo, velas derretidas y símbolos que no reconozco.');
+                    await j.decir('Un círculo pintado en el suelo, rodeado de velas derretidas y de símbolos que no reconozco.');
                     j.corazon(j.ritmo + 6);
-                    await j.decir('Y unas marcas de arrastre que salen del círculo... hacia el rincón más oscuro.');
+                    await j.decir('De él salen marcas de arrastre... hacia el rincón más oscuro.');
                 }
             },
             {
@@ -113,7 +120,7 @@
                 x: 11, y: 46, w: 20, h: 44, marca: { x: 50, y: 42 },
                 async accion(j) {
                     if (!j.flag('portazo')) {
-                        await j.decir('Podría volver arriba... pero si he bajado hasta aquí, que sea por algo.');
+                        await j.decir('Podría subir ahora mismo... pero si he bajado hasta aquí, que sea por algo.');
                         const r = await j.elegir('', [
                             { texto: 'Seguir buscando', valor: 'quedarse' },
                             { texto: 'Subir al pasillo', valor: 'subir' }
@@ -129,7 +136,8 @@
                     await j.accion('(Subo las escaleras. Antes de llegar arriba, la puerta del sótano se abre sola. Despacio.)');
                     j.sonido('puerta');
                     j.corazon(112);
-                    await j.decir('Se abrió. Gracias a... lo que sea. Mejor salir de aquí.');
+                    await j.decir('Se ha abierto sola.');
+                    await j.murmullo('Como si quisiera que siguiera adelante.');
                     j.marcar('sotano_superado');
                     j.base(84);
                     await j.ir('PasilloCentro.html');
