@@ -17,6 +17,28 @@
        Zonas en % de la imagen: x, y = esquina superior izquierda; w, h = tamaño.
        Para recolocarlas abre esta página con ?editor al final de la dirección.
        ================================================================= */
+    // SEGUNDA PARTIDA: la casa recuerda al jugador
+    async function laCasaRecuerda(j) {
+        // Si ya vio el final malo, la "sombra nueva" sigue en su rincón, junto a la escalera
+        if (j.finalVisto('malo')) {
+            j.ocultar();
+            await j.esperar(600);
+            await j.sombra('rincon', { x: 22, suelo: 82, alto: 46, opacidad: 0.75, duracion: 3200 });
+            j.corazon(j.ritmo + 14, 5000);
+            await j.decir('Al pie de la escalera hay una sombra. Busco el mueble que la proyecta... y no hay ninguno.');
+            await j.murmullo('Está quieta. Como alguien que espera su turno.');
+            j.efecto('parpadeo');
+            await j.sombra('ocultar', { duracion: 300 });
+            await j.decir('La linterna parpadea. Cuando vuelve la luz, la escalera está vacía.');
+        }
+        // Una hoja escrita con su propia letra
+        await j.accion('(Al bajar la linterna, veo una hoja doblada junto a mis pies. Hace un momento no estaba ahí.)');
+        await j.leerNota('mi_letra');
+        j.corazon(j.ritmo + 10, 4000);
+        await j.decir('Conozco esta letra. Es la mía.');
+        await j.murmullo('Yo no escribí esto. No pude escribirlo. Es la primera vez que vengo... ¿verdad?');
+    }
+
     HW.escena({
         id: 'salon',
         titulo: 'El salón',
@@ -35,6 +57,7 @@
                 await j.accion('(A mi espalda, la puerta se cierra de un portazo.)');
                 await j.decir('Estaba abierta de par en par cuando llegué. Ahora no se mueve ni a empujones.');
                 await j.decir('Ha sido el viento. Tiene que haber sido el viento.');
+                if (j.vuelta) await laCasaRecuerda(j);
                 await j.decir('Las escaleras suben a la izquierda. De frente, un pasillo oscuro. A la derecha, una puerta acristalada que da al jardín.');
                 await j.decir('Vale. Si no puedo salir por donde he entrado, saldré por otro sitio.');
                 j.objetivo('Encuentra otra salida: la puerta principal no se abre.');

@@ -28,6 +28,15 @@
             if (j.primeraVisita) {
                 await j.decir('Arriba el aire está todavía más quieto. El pasillo parece no acabarse nunca.');
                 await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Voy a mirar detrás de cada una.');
+                // SEGUNDA PARTIDA (a veces): tres golpes en el ático
+                if (j.suceso('atico_golpes')) {
+                    await j.esperar(600);
+                    for (const v of [0.5, 0.65, 0.8]) { j.sonido('golpe', { volumen: v }); await j.esperar(650); }
+                    await j.esperar(500);
+                    j.corazon(j.ritmo + 14, 4000);
+                    await j.decir('Tres golpes secos. Vienen del ático.');
+                    await j.murmullo('Alguien está llamando. Desde dentro.');
+                }
                 return;
             }
             // Después del temblor de la Habitación 1, la puerta de la Habitación 2 se abre sola

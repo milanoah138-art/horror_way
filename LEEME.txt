@@ -304,3 +304,52 @@ Otros problemas:
 · Para cambiar lo sensible que es, en js/motor.js busca «RANGO_X» y
   «RANGO_Y»: son los grados que hay que girar el móvil para llegar al borde
   (menos grados = más sensible).
+
+
+12. LA SEGUNDA PARTIDA (LA CASA RECUERDA)
+-----------------------------------------
+
+Cuando alguien termina un final y vuelve a empezar, la partida ya no es
+igual. La pantalla del final lo avisa: «La casa te recuerda. Si vuelves a
+entrar, no será igual».
+
+Lo que cambia SIEMPRE a partir de la segunda partida:
+· La introducción: el protagonista siente que ya conoce el camino.
+· El salón: junto a la puerta hay una hoja escrita con su propia letra
+  («Hoja con mi letra», en el Diario). Lo que dice depende de los finales
+  que ya se vieron: si falta el verdadero, da una pista para encontrar a
+  Puppet.
+· Si ya se vio el final malo: al entrar, hay una sombra junto a la escalera
+  del salón (la «sombra nueva» de ese final).
+· Si ya se vio el final normal: en el ático reconoce la caja de música.
+· Si ya se vio el final verdadero: la muñeca vuelve a tener el puño cerrado.
+· La cocina: hay un cuarto plato, limpio.
+· La tumba: Elia dice «Volviste» y hay 8 segundos para decidir (en vez de 12).
+· Las frases que ya se leyeron en otra partida aparecen de golpe; lo nuevo
+  se sigue escribiendo letra a letra, así se nota qué cambió.
+
+Lo que cambia A VECES (cada partida al azar, más o menos la mitad):
+· Dónde está la llave de la cocina: bajo la almohada o en la ventana de la
+  primera habitación.
+· Dónde está la llave del sótano: en el diario quemado o en el mueble.
+· Dónde está la hoja del sótano que provoca el portazo: en la estantería o
+  en el círculo del suelo.
+· Sustos nuevos: algo respira bajo las sábanas (habitación 1), un golpe en
+  la ventana (habitación 2), una figura al fondo del pasillo central, tres
+  golpes en el ático (pasillo de arriba), la sábana que se mueve (escalera
+  del ático), velas que se encienden solas (jardín) y la sombra que llega
+  por el otro lado en la tumba.
+
+La primera partida es siempre la de siempre. Lo que toca en cada partida se
+decide al empezarla y no cambia aunque se recargue la página.
+
+Para tocarlo:
+· En cada sala, «j.vuelta» vale 0 en la primera partida y 1, 2... después.
+  «j.finalVisto('malo')» dice si ese final ya se había visto.
+· «j.variante('nombre', ['a', 'b'])» elige un sitio: en la primera partida
+  siempre el primero; después, uno al azar.
+· «j.suceso('nombre')» dice si un susto pasa en esta partida (nunca en la
+  primera). Para que pase más o menos, añade la probabilidad:
+  j.suceso('nombre', 0.8) = 80 %.
+· Para volver a jugar como si fuera la primera vez, abre la consola del
+  navegador (F12) y escribe:  HW.borrarTodo()

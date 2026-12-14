@@ -1247,6 +1247,18 @@ body.hw-dialogando { }
 
 #hw-final li.hw-conseguido { color: #f3d9a4; border-color: rgba(243, 217, 164, 0.5); }
 
+/* Aviso de que la casa recuerda: la próxima partida será distinta */
+#hw-final .hw-final-recuerda {
+    margin: 4px 0 0;
+    font-size: clamp(0.85rem, 1.6vw, 1rem);
+    letter-spacing: 0.06em;
+    color: #a3392f;
+    text-shadow: 0 0 12px rgba(163, 57, 47, 0.45);
+    opacity: 0;
+    animation: hwRecuerda 2.5s ease 3s forwards;
+}
+@keyframes hwRecuerda { to { opacity: 0.95; } }
+
 /* ---------------------------------------------------------------------
    PORTADA (HorrorWay.html)
    --------------------------------------------------------------------- */

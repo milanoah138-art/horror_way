@@ -70,7 +70,15 @@
                     await j.decir('Al fondo hay una figura blanca. Inmóvil.');
                     j.corazon(j.ritmo + 15, 4000);
                     await j.decir('Es una sábana. Una sábana vieja colgada del techo. Nada más.');
-                    await j.murmullo('Las sábanas no tienen forma de vestido.');
+                    if (j.suceso('sabana')) {
+                        // SEGUNDA PARTIDA (a veces): la sábana se mueve
+                        j.ocultar();
+                        await j.sombra('parpadeo', { x: 78, suelo: 80, alto: 58, sinOjos: true });
+                        j.corazon(j.ritmo + 20, 5000);
+                        await j.decir('¿Se movió? Está más cerca. Está más cerca que antes.');
+                    } else {
+                        await j.murmullo('Las sábanas no tienen forma de vestido.');
+                    }
                 }
             }
             // Para bajar se usa el botón "Volver al pasillo"

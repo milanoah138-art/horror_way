@@ -34,7 +34,15 @@
                     if (j.primeraVisita) {
                         j.base(90);
                         await j.decir('El jardín está comido por la maleza. Hace un frío que se mete en los huesos.');
-                        await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                        if (j.suceso('velas')) {
+                            // SEGUNDA PARTIDA (a veces): las velas se encienden solas
+                            await j.decir('Hay velas entre las plantas, todas apagadas.');
+                            await j.efecto('parpadeo');
+                            j.corazon(j.ritmo + 12, 4000);
+                            await j.accion('(En cuanto doy un paso, se encienden solas. Una tras otra.)');
+                        } else {
+                            await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                        }
                         j.objetivo('Sigue las velas.');
                     }
                 },

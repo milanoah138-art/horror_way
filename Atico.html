@@ -59,6 +59,11 @@
                     await j.mostrar('etiqueta');
                     await j.decir('«Para Elia». E... de Elia. Así se llamaba.');
                     await j.decir('No tiene cuerda... y aun así suena.');
+                    if (j.finalVisto('normal')) {
+                        // SEGUNDA PARTIDA: en el final normal se la llevó a casa
+                        await j.decir('Esta caja... la conozco. La tuve en mis manos. Estuvo en la estantería de mi cuarto.');
+                        await j.murmullo('¿Cómo volvió hasta aquí? ¿Cómo volví yo?');
+                    }
                     j.corazon(j.ritmo + 12, 4000);
                     await j.accion('(Miro el móvil. Son las 3:10.)');
                     await j.decir('En el centro hay un hueco vacío con la forma de una bailarina diminuta. Falta Puppet.');

@@ -66,6 +66,7 @@
                         if (j.flag('recorte')) await j.decir('«E.»... La niña del periódico. Esta era su habitación.');
                         else await j.decir('¿Qué le pasó a la niña que escribió esto?');
                         await j.decir('La muñeca tiene el puño cerrado. Muy apretado. Como si guardara algo.');
+                        if (j.finalVisto('verdadero')) await j.murmullo('Otra vez el puño cerrado... Yo ya le abrí esa mano. No sé cuándo, pero lo hice.');
                     } else {
                         await j.decir('La muñeca sigue ahí, con la cabeza girada hacia mí. Y el puño cerrado.');
                     }
@@ -96,6 +97,16 @@
                     await j.decir('Luna llena. Los árboles se recortan contra el cielo como dedos.');
                     j.corazon(j.ritmo + 6);
                     await j.decir('Por un momento me pareció ver a alguien entre ellos. Alguien pequeño, mirando hacia esta ventana.');
+                    // SEGUNDA PARTIDA (a veces): algo golpea el cristal
+                    if (j.suceso('hab2_cristal') && !j.flag('cristal')) {
+                        j.marcar('cristal');
+                        await j.esperar(500);
+                        j.sonido('golpe', { volumen: 0.9 });
+                        j.efecto('sacudida');
+                        j.corazon(j.ritmo + 18, 4000);
+                        await j.decir('¡Algo acaba de golpear el cristal! Desde fuera.');
+                        await j.murmullo('Pero... esto es un segundo piso.');
+                    }
                 }
             },
             {

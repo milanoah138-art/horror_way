@@ -16,6 +16,17 @@
        ESCENA 6 · LA COCINA  (NUEVA)  · diario quemado + llave del sótano
        Imagen: images/Cocina.jpg.
        ================================================================= */
+    // SEGUNDA PARTIDA: la llave del sótano puede estar en el diario o en el mueble
+    const lugarLlave = (j) => j.variante('llave_sotano', ['diario', 'mueble']);
+
+    async function tomarLlave(j) {
+        j.marcar('llave_sotano_tomada');
+        j.dar('llave_sotano');
+        j.corazon(j.ritmo + 10);
+        await j.decir('Una llave grande, negra de hollín. La del sótano.');
+        j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
+    }
+
     HW.escena({
         id: 'cocina',
         titulo: 'La cocina',
@@ -45,19 +56,34 @@
                     j.marcar('diario_leido');
                     await j.decir('El diario de la madre. Alguien intentó quemarlo... y no hace mucho.');
                     await j.decir('La caja de música era de la abuela y no podía dejar de sonar nunca. Y la niña escondió a Puppet.');
-                    await j.decir('Entre las tapas chamuscadas hay algo metálico.');
-                    j.dar('llave_sotano');
-                    j.corazon(j.ritmo + 10);
-                    await j.decir('Una llave grande, negra de hollín. La del sótano.');
-                    j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
+                    if (lugarLlave(j) === 'diario') {
+                        await j.decir('Entre las tapas chamuscadas hay algo metálico.');
+                        await tomarLlave(j);
+                    } else if (!j.flag('llave_sotano_tomada')) {
+                        await j.decir('Entre las tapas chamuscadas queda la silueta de una llave, marcada en el hollín. Alguien se la llevó.');
+                        await j.murmullo('No puede andar lejos. Tiene que estar en esta cocina.');
+                        j.objetivo('Busca la llave del sótano: tiene que estar en la cocina.');
+                    }
                 }
             },
             {
                 id: 'mueble', nombre: 'Mueble de cocina', tipo: 'examinar', pista: 'Abrir',
                 x: 5, y: 66, w: 25, h: 21,
                 async accion(j) {
-                    await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
-                    await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto nunca.');
+                    if (j.vuelta) {
+                        // SEGUNDA PARTIDA: hay un plato más
+                        await j.decir('Dentro del mueble hay platos apilados. Dos grandes, uno pequeño...');
+                        j.corazon(j.ritmo + 8);
+                        await j.decir('...y un cuarto plato, limpio, sin una mota de polvo.');
+                        await j.murmullo('Pusieron uno más. Para mí.');
+                    } else {
+                        await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
+                        await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto nunca.');
+                    }
+                    if (lugarLlave(j) === 'mueble' && !j.flag('llave_sotano_tomada')) {
+                        await j.accion('(Al apartar los platos, algo metálico suena al fondo del mueble.)');
+                        await tomarLlave(j);
+                    }
                 }
             },
             {

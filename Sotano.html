@@ -19,6 +19,47 @@
        Se juega con la linterna: solo se ve lo que ilumina el cursor.
        Imagen: images/Sotano.jpg.
        ================================================================= */
+    // SEGUNDA PARTIDA: la hoja que desata el portazo puede estar en otro sitio
+    const lugarHoja = (j) => j.variante('hoja_sotano', ['estanteria', 'circulo']);
+
+    async function portazo(j) {
+        await j.leerNota('pagina2');
+        j.marcar('portazo');
+        j.objetivo('Sal del sótano.');
+
+        // PORTAZO
+        j.corazon(138, 6000);
+        await j.efecto('portazo');
+        await j.accion('(Arriba, la puerta del sótano se cierra de un golpe.)');
+        await j.accion('(Subo corriendo y tiro del picaporte con todas mis fuerzas.)');
+        j.sonido('cerrada');
+        await j.decir('¡No, no, no! ¡Ábrete! ¡Ábrete!');
+
+        // JUMPSCARE 1: sombra tenue y alargada que se acerca
+        await j.accion('(Volteo hacia las escaleras.)');
+        j.ocultar();
+        j.corazon(160, 6000);
+        await j.sombra('tenue', { desde: 22 });
+        await j.decir('¡Aléjate de mí!');
+
+        // JUMPSCARE 2: sombra grande con ojos rojos
+        await j.accion('(Se desvanece. Me obligo a darme la vuelta.)');
+        j.ocultar();
+        await j.esperar(500);
+        j.corazon(176, 7000);
+        await j.sombra('grande');
+
+        // SILENCIO: 2 segundos sin sonido de fondo
+        j.musica.parar(150);
+        await j.esperar(600);
+        await j.decir('......', { auto: 2000 });
+        await j.murmullo('No es real. Es la oscuridad. Es el miedo. No es real.');
+        await j.decir('«La encerramos abajo»... Aquí. La encerraron aquí abajo.');
+        j.musica.reanudar(4000);
+        j.marcar('sombras_vistas');
+        await j.accion('(Donde estaba la sombra, algo brilla en el suelo.)');
+    }
+
     HW.escena({
         id: 'sotano',
         titulo: 'El sótano',
@@ -52,42 +93,12 @@
                         await j.decir('Tarros rotos y frascos sin etiqueta. No pienso tocar nada más.');
                         return;
                     }
+                    if (lugarHoja(j) !== 'estanteria') {
+                        await j.decir('Tarros rotos y frascos sin etiqueta. Esperaba encontrar algo aquí... no sé por qué.');
+                        return;
+                    }
                     await j.accion('(Entre tarros rotos y frascos sin etiqueta hay una hoja doblada.)');
-                    await j.leerNota('pagina2');
-                    j.marcar('portazo');
-                    j.objetivo('Sal del sótano.');
-
-                    // PORTAZO
-                    j.corazon(138, 6000);
-                    await j.efecto('portazo');
-                    await j.accion('(Arriba, la puerta del sótano se cierra de un golpe.)');
-                    await j.accion('(Subo corriendo y tiro del picaporte con todas mis fuerzas.)');
-                    j.sonido('cerrada');
-                    await j.decir('¡No, no, no! ¡Ábrete! ¡Ábrete!');
-
-                    // JUMPSCARE 1: sombra tenue y alargada que se acerca
-                    await j.accion('(Volteo hacia las escaleras.)');
-                    j.ocultar();
-                    j.corazon(160, 6000);
-                    await j.sombra('tenue', { desde: 22 });
-                    await j.decir('¡Aléjate de mí!');
-
-                    // JUMPSCARE 2: sombra grande con ojos rojos
-                    await j.accion('(Se desvanece. Me obligo a darme la vuelta.)');
-                    j.ocultar();
-                    await j.esperar(500);
-                    j.corazon(176, 7000);
-                    await j.sombra('grande');
-
-                    // SILENCIO: 2 segundos sin sonido de fondo
-                    j.musica.parar(150);
-                    await j.esperar(600);
-                    await j.decir('......', { auto: 2000 });
-                    await j.murmullo('No es real. Es la oscuridad. Es el miedo. No es real.');
-                    await j.decir('«La encerramos abajo»... Aquí. La encerraron aquí abajo.');
-                    j.musica.reanudar(4000);
-                    j.marcar('sombras_vistas');
-                    await j.accion('(Donde estaba la sombra, algo brilla en el suelo.)');
+                    await portazo(j);
                 }
             },
             {
@@ -110,6 +121,11 @@
                 x: 30, y: 80, w: 34, h: 16,
                 async accion(j) {
                     await j.decir('Un círculo pintado en el suelo, rodeado de velas derretidas y de símbolos que no reconozco.');
+                    if (lugarHoja(j) === 'circulo' && !j.flag('portazo')) {
+                        await j.accion('(En el centro del círculo, pegada a la cera, asoma una hoja.)');
+                        await portazo(j);
+                        return;
+                    }
                     j.corazon(j.ritmo + 6);
                     await j.decir('De él salen marcas de arrastre... hacia el rincón más oscuro.');
                 }

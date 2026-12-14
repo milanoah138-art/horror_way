@@ -44,7 +44,7 @@
         llave_cocina: {
             nombre: 'Llave antigua',
             icono: ICONO.llave, color: '#c9a46a',
-            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». Estaba bajo la almohada, en la primera habitación.'
+            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». La encontré en la primera habitación.'
         },
         muneca: {
             nombre: 'Figurita de madera',
@@ -59,7 +59,7 @@
         llave_sotano: {
             nombre: 'Llave del sótano',
             icono: ICONO.llave, color: '#9a9a9a',
-            descripcion: 'Una llave grande, ennegrecida por el fuego. Estaba entre las tapas del diario quemado.'
+            descripcion: 'Una llave grande, ennegrecida por el fuego. La encontré en la cocina.'
         },
         llave_atico: {
             nombre: 'Llave del ático',
@@ -81,8 +81,31 @@
     /* ---------- Hojas y carteles ----------
        estilo: rasgada | adulta | quemada | etiqueta | lapida | periodico
        titular: (solo periódico) el titular grande de la noticia
-       diario: true  -> se guarda en la pestaña «Diario» de la mochila      */
+       diario: true  -> se guarda en la pestaña «Diario» de la mochila
+       texto: también puede ser una función que recibe { vuelta, finales }
+              (los finales vistos antes de esta partida) y devuelve el texto */
     const NOTAS = {
+        // Solo en la segunda partida: el protagonista encuentra una hoja con su
+        // propia letra. Lo que dice depende de los finales que ya se vieron.
+        mi_letra: {
+            nombre: 'Hoja con mi letra',
+            titulo: 'Una hoja doblada',
+            lugar: 'El salón · junto a la puerta',
+            estilo: 'adulta', diario: true,
+            firma: '— Yo',
+            texto(info) {
+                const f = info.finales || [];
+                const t = ['Si estás leyendo esto, ya estuviste aquí. No te vas a acordar. Yo tampoco me acordaba.',
+                           'No te fíes de tu memoria: la casa mueve las cosas de sitio.'];
+                if (f.includes('malo')) t.push('Y no huyas. Los que huyen terminan en los rincones.');
+                if (f.includes('normal')) t.push('No abras la caja si no tienes a Puppet. Lo que calmas sin él se viene contigo a casa.');
+                if (!f.includes('verdadero')) t.push('Ella no quiere la caja: quiere a Puppet. Elia nunca lo soltó. Busca entre sus cosas.');
+                else t.push('La última vez la dejé descansar, lo juro. Entonces, ¿quién me llamó esta vez?');
+                if (f.length >= 3) t.push('Ya lo sabes todo y aun así volviste. ¿Por qué siempre volvemos?');
+                t.push('Son las 3:10. Siempre son las 3:10.');
+                return t.join('\n');
+            }
+        },
         recorte: {
             nombre: 'Recorte de periódico',
             titulo: 'EL ECO DEL VALLE · Martes, 15 de noviembre de 1988',
@@ -204,7 +227,8 @@
         respiracion: { archivo: 'audio/Respiracion.mp3', sintetico: 'respiracion' },
         pasos:    { archivo: null, sintetico: 'pasos' },
         chillido: { archivo: null, sintetico: 'chillido' },
-        zumbido:  { archivo: null, sintetico: 'zumbido' }
+        zumbido:  { archivo: null, sintetico: 'zumbido' },
+        golpe:    { archivo: null, sintetico: 'golpe' }
     };
 
     /* ---------- Precarga ----------

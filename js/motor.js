@@ -23,6 +23,8 @@
     const CLAVE_PARTIDA = 'horrorWay_partida';
     const CLAVE_FINALES = 'horrorWay_finales';
     const CLAVE_AJUSTES = 'horrorWay_ajustes';
+    const CLAVE_VUELTAS = 'horrorWay_vueltas';   // partidas terminadas (con cualquier final)
+    const CLAVE_LEIDO = 'horrorWay_leido';       // frases ya leídas en alguna partida
     const VERSION = 2;
     const PORTADA = 'HorrorWay.html';
     const MODO_EDITOR = new URLSearchParams(location.search).has('editor');
@@ -87,6 +89,15 @@
     // Una partida cuenta como "empezada" cuando el jugador ya ha estado en alguna sala
     function partidaEmpezada(p) { return !!(p && p.visitas && Object.keys(p.visitas).length > 0); }
 
+    /* ---------- Segunda partida ----------
+       La casa "recuerda" las partidas anteriores. Cada partida guarda:
+         vuelta          cuántas partidas había terminado el jugador antes (0 = la primera)
+         finalesPrevios  qué finales había visto antes de empezar esta
+         semilla         un número al azar: decide qué cambia en esta partida
+                         (siempre lo mismo dentro de la misma partida, aunque se recargue) */
+    function partidasTerminadas() { return Math.max(almacen.leer(CLAVE_VUELTAS) || 0, finalesConseguidos().length); }
+    function semillaNueva() { return 1 + Math.floor(Math.random() * 2147483000); }
+
     function partidaNueva() {
         return {
             version: VERSION,
@@ -97,9 +108,38 @@
             visitas: {},
             examinado: {},
             corazon: 75,
-            corazonBase: 75
+            corazonBase: 75,
+            vuelta: partidasTerminadas(),
+            finalesPrevios: finalesConseguidos().slice(),
+            semilla: semillaNueva()
         };
     }
+
+    // Un número entre 0 y 1 que depende de la semilla de la partida y de un nombre
+    function azar(nombre) {
+        let h = ((partida && partida.semilla) || 1) >>> 0;
+        for (let i = 0; i < nombre.length; i++) h = Math.imul(h ^ nombre.charCodeAt(i), 2654435761) >>> 0;
+        h ^= h >>> 16; h = Math.imul(h, 2246822507) >>> 0;
+        h ^= h >>> 13; h = Math.imul(h, 3266489909) >>> 0;
+        h ^= h >>> 16;
+        return (h >>> 0) / 4294967296;
+    }
+
+    // Huella corta de una frase, para recordar si ya se leyó sin guardar el texto entero
+    function huella(texto) {
+        let h = 5381;
+        for (let i = 0; i < texto.length; i++) h = (Math.imul(h, 33) ^ texto.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+    }
+    const Leidos = {
+        lista: null,
+        cargar() { if (!this.lista) this.lista = new Set(almacen.leer(CLAVE_LEIDO) || []); return this.lista; },
+        tiene(texto) { return this.cargar().has(huella(texto)); },
+        marcar(texto) {
+            const h = huella(texto); const l = this.cargar();
+            if (!l.has(h)) { l.add(h); almacen.escribir(CLAVE_LEIDO, [...l]); }
+        }
+    };
 
     let escenaActual = null;
     let vistaActual = null;
@@ -109,6 +149,8 @@
 
     let partida = almacen.leer(CLAVE_PARTIDA);
     if (!partida || partida.version !== VERSION) partida = null;
+    // Partidas guardadas antes de que existiera la segunda partida: cuentan como la primera
+    if (partida && partida.vuelta === undefined) { partida.vuelta = 0; partida.finalesPrevios = []; partida.semilla = semillaNueva(); }
     const ES_TACTIL = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     // En móviles y tabletas el juego se pone a pantalla completa al tocar la pantalla
     const ajustes = Object.assign({ volumen: 0.8, marcadores: true, pantallaCompleta: ES_TACTIL }, almacen.leer(CLAVE_AJUSTES) || {});
@@ -876,10 +918,11 @@
             this.visible = false;
             document.body.classList.remove('hw-dialogando');
         },
-        escribir(texto) {
+        escribir(texto, deGolpe) {
             const caja = UI.dialogo.querySelector('.hw-texto');
             caja.textContent = '';
             UI.dialogo.classList.remove('hw-listo');
+            if (deGolpe) { caja.textContent = texto; UI.dialogo.classList.add('hw-listo'); return Promise.resolve(); }
             this.escribiendo = true;
             return new Promise((res) => {
                 let i = 0; let t = null;
@@ -902,8 +945,12 @@
         },
         async decir(texto, op) {
             op = op || {};
+            // En la segunda partida, lo que ya se leyó en otra aparece de golpe;
+            // lo nuevo se sigue escribiendo letra a letra (así se nota qué ha cambiado)
+            const yaLeido = !!(partida && partida.vuelta && Leidos.tiene(texto));
+            Leidos.marcar(texto);
             this.mostrar(op.estilo, op.quien);
-            await this.escribir(texto);
+            await this.escribir(texto, yaLeido);
             if (op.auto) { await esperar(op.auto); return; }
             await new Promise((res) => {
                 this.esperando = res;
@@ -964,18 +1011,29 @@
 
     /* ---------- Hojas, carteles ---------- */
     let notaAbierta = null;
+    function infoPartidas() {
+        return { vuelta: (partida && partida.vuelta) || 0, finales: (partida && partida.finalesPrevios) || [] };
+    }
+
     function mostrarPapel(nota) {
         return new Promise((res) => {
             Dialogo.ocultar();
             const estilo = nota.estilo || 'rasgada';
             UI.nota.innerHTML = '';
             const papel = crear('div', 'hw-papel hw-' + estilo, UI.nota);
+            const textoNota = typeof nota.texto === 'function' ? nota.texto(infoPartidas()) : (nota.texto || '');
             if (nota.titulo) crear('h2', '', papel).textContent = nota.titulo;
             if (nota.titular) crear('h3', 'hw-titular', papel).textContent = nota.titular;   // titular del periódico
-            const cuerpo = crear('div', '', papel); cuerpo.textContent = nota.texto;
+            const cuerpo = crear('div', '', papel); cuerpo.textContent = textoNota;
             if (nota.firma) crear('span', 'hw-firma', papel).textContent = nota.firma;
             crear('span', 'hw-cerrar-nota', papel).textContent = ES_TACTIL ? 'toca para cerrar' : 'clic para cerrar';
             UI.nota.classList.add('hw-visible');
+            // Si la hoja no cabe en la pantalla, la letra se achica un poco hasta que quepa
+            let tam = parseFloat(getComputedStyle(papel).fontSize);
+            for (let i = 0; i < 10 && papel.scrollHeight > papel.clientHeight + 2 && tam > 12; i++) {
+                tam *= 0.92;
+                papel.style.fontSize = tam.toFixed(1) + 'px';
+            }
             const abierta = performance.now();
             const cerrar = () => {
                 if (performance.now() - abierta < 500) return;
@@ -1616,6 +1674,24 @@
     const J = {
         get giroscopio() { return Giro.activo; },
         primeraVisita: false,
+        // ---- Segunda partida ----
+        // 0 en la primera partida; 1, 2... si el jugador ya terminó otras
+        get vuelta() { return (partida && partida.vuelta) || 0; },
+        // ¿Había visto este final antes de empezar esta partida?
+        finalVisto(id) { return !!partida && (partida.finalesPrevios || []).includes(id); },
+        // Elige una de las opciones: en la primera partida siempre la primera;
+        // después, una al azar (siempre la misma durante toda la partida)
+        variante(nombre, opciones) {
+            if (partida && partida.forzar && partida.forzar[nombre] !== undefined) return partida.forzar[nombre];
+            if (!J.vuelta) return opciones[0];
+            return opciones[Math.min(opciones.length - 1, Math.floor(azar('v:' + nombre) * opciones.length))];
+        },
+        // ¿Pasa este suceso en esta partida? Nunca en la primera; después, al azar
+        suceso(nombre, probabilidad) {
+            if (partida && partida.forzar && partida.forzar[nombre] !== undefined) return !!partida.forzar[nombre];
+            if (!J.vuelta) return false;
+            return azar('s:' + nombre) < (probabilidad == null ? 0.5 : probabilidad);
+        },
         decir(textos, op) {
             const lista = Array.isArray(textos) ? textos : [textos];
             return lista.reduce((p, t) => p.then(() => Dialogo.decir(t, Object.assign({ estilo: 'monologo' }, op))), Promise.resolve());
@@ -1680,6 +1756,7 @@
         const f = D.FINALES[id];
         finalMostrado = true;
         Dialogo.ocultar();
+        almacen.escribir(CLAVE_VUELTAS, partidasTerminadas() + 1);
         const lista = finalesConseguidos();
         if (!lista.includes(id)) { lista.push(id); almacen.escribir(CLAVE_FINALES, lista); }
         almacen.borrar(CLAVE_PARTIDA);
@@ -1700,6 +1777,7 @@
             const li = crear('li', lista.includes(k) ? 'hw-conseguido' : '', ul);
             li.textContent = lista.includes(k) ? D.FINALES[k].titulo : '???';
         });
+        crear('p', 'hw-final-recuerda', UI.final).textContent = 'La casa te recuerda. Si vuelves a entrar, no será igual.';
         const btn = crear('button', 'hw-boton-portada hw-secundario', UI.final, 'Volver al inicio');
         btn.style.marginTop = '18px';
         btn.addEventListener('click', () => {
@@ -1974,7 +2052,8 @@
             UI.negro.style.opacity = '0';
             if (parte.volumen != null) Musica.volumen(parte.volumen, 2500);
             await esperar(1300);
-            for (const t of parte.textos) await Dialogo.decir(t, { estilo: 'monologo' });
+            const textos = (partida.vuelta && parte.textosVuelta) || parte.textos;
+            for (const t of textos) await Dialogo.decir(t, { estilo: 'monologo' });
             Dialogo.ocultar();
         }
         UI.escenario.style.transition = '';
@@ -1990,6 +2069,6 @@
         // Para depurar desde la consola del navegador:
         get partida() { return partida; },
         reiniciar() { almacen.borrar(CLAVE_PARTIDA); location.href = PORTADA; },
-        borrarTodo() { almacen.borrar(CLAVE_PARTIDA); almacen.borrar(CLAVE_FINALES); location.href = PORTADA; }
+        borrarTodo() { [CLAVE_PARTIDA, CLAVE_FINALES, CLAVE_VUELTAS, CLAVE_LEIDO].forEach((k) => almacen.borrar(k)); location.href = PORTADA; }
     };
 })();

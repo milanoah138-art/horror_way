@@ -16,6 +16,24 @@
        ESCENA 4 · LA PRIMERA HABITACIÓN  (llave de la cocina + temblor)
        Imagen: una cama deshecha junto a una ventana grande (el cuarto de los padres).
        ================================================================= */
+    // SEGUNDA PARTIDA: la llave de la cocina puede estar bajo la almohada o en la ventana
+    const lugarLlave = (j) => j.variante('llave_cocina', ['cama', 'ventana']);
+
+    async function tomarLlave(j) {
+        j.marcar('llave_cocina_tomada');
+        j.dar('llave_cocina');
+        await j.decir('Una llave antigua, pesada. La etiqueta está medio borrada: «Coc...». La cocina.');
+        j.objetivo('Prueba la llave antigua en la cocina (pasillo central, abajo).');
+        // TEMBLOR: la pantalla tiembla, sonido grave, ritmo cardíaco a Amarillo
+        j.corazon(108, 5000);
+        await j.efecto('temblor');
+        j.marcar('temblor');
+        await j.decir('¿Qué fue eso? Ha temblado la casa entera.');
+        await j.decir('No ha sido un terremoto. Ha sido como... como si algo se hubiera despertado.');
+        await j.murmullo('Respira. Las casas viejas crujen. Solo eso.');
+        // El ritmo cardíaco vuelve solo, poco a poco, a Verde
+    }
+
     HW.escena({
         id: 'habitacion1',
         titulo: 'La primera habitación',
@@ -30,6 +48,15 @@
             if (j.primeraVisita) {
                 await j.decir('Esta habitación está helada. Huele a cerrado y a algo metálico, como a monedas viejas.');
                 await j.decir('Una cama deshecha junto a la ventana, como si alguien se hubiera levantado de un salto en mitad de la noche.');
+                // SEGUNDA PARTIDA (a veces): algo respira bajo las sábanas
+                if (j.suceso('hab1_respira')) {
+                    await j.esperar(700);
+                    j.sonido('respiracion', { volumen: 0.8 });
+                    j.corazon(j.ritmo + 16, 5000);
+                    await j.decir('Hay algo debajo de las sábanas. Y respira.');
+                    await j.accion('(Agarro las sábanas y las levanto de un tirón.)');
+                    await j.decir('Nada. Solo el hueco de un cuerpo en el colchón. Todavía tibio.');
+                }
             }
         },
 
@@ -44,19 +71,13 @@
                         await j.decir('Y están tibias.');
                         return;
                     }
+                    if (lugarLlave(j) !== 'cama') {
+                        await j.accion('(Levanto la almohada. Debajo no hay nada.)');
+                        await j.murmullo('Qué raro... Habría jurado que aquí había algo.');
+                        return;
+                    }
                     await j.accion('(Levanto la almohada. Debajo hay algo metálico.)');
-                    j.marcar('llave_cocina_tomada');
-                    j.dar('llave_cocina');
-                    await j.decir('Una llave antigua, pesada. La etiqueta está medio borrada: «Coc...». La cocina.');
-                    j.objetivo('Prueba la llave antigua en la cocina (pasillo central, abajo).');
-                    // TEMBLOR: la pantalla tiembla, sonido grave, ritmo cardíaco a Amarillo
-                    j.corazon(108, 5000);
-                    await j.efecto('temblor');
-                    j.marcar('temblor');
-                    await j.decir('¿Qué fue eso? Ha temblado la casa entera.');
-                    await j.decir('No ha sido un terremoto. Ha sido como... como si algo se hubiera despertado.');
-                    await j.murmullo('Respira. Las casas viejas crujen. Solo eso.');
-                    // El ritmo cardíaco vuelve solo, poco a poco, a Verde
+                    await tomarLlave(j);
                 }
             },
             {
@@ -66,6 +87,10 @@
                     await j.decir('La luna apenas atraviesa la niebla. Fuera solo hay bosque...');
                     await j.decir('...y, entre los árboles, unas piedras pálidas y torcidas, puestas en fila. Lápidas.');
                     j.marcar('vio_lapidas');
+                    if (lugarLlave(j) === 'ventana' && !j.flag('llave_cocina_tomada')) {
+                        await j.accion('(En el alféizar, entre el polvo y las moscas muertas, brilla algo metálico.)');
+                        await tomarLlave(j);
+                    }
                 }
             }
             // Para salir se usa el botón "Volver al pasillo" (en la imagen no se ve la puerta)

@@ -27,7 +27,16 @@
         async alEntrar(j) {
             if (j.primeraVisita) {
                 await j.decir('Un pasillo estrecho. Aquí hace más frío, un frío húmedo que se cuela por la ropa.');
-                await j.decir('Dos puertas: una a la derecha y otra al fondo. Y al fondo... no. No hay nadie. Son las sombras de la linterna.');
+                if (j.suceso('pasillo_figura')) {
+                    // SEGUNDA PARTIDA (a veces): esta vez sí hay alguien al fondo
+                    await j.decir('Dos puertas: una a la derecha y otra al fondo. Y al fondo...');
+                    j.ocultar();
+                    await j.sombra('parpadeo', { x: 60, suelo: 62, alto: 30 });
+                    j.corazon(j.ritmo + 22, 5000);
+                    await j.decir('Había alguien plantado delante de la puerta del fondo. Esta vez no eran las sombras de la linterna.');
+                } else {
+                    await j.decir('Dos puertas: una a la derecha y otra al fondo. Y al fondo... no. No hay nadie. Son las sombras de la linterna.');
+                }
             } else if (j.flag('sotano_superado') && !j.flag('aviso_tras_sotano')) {
                 j.marcar('aviso_tras_sotano');
                 await j.decir('Me tiemblan las manos. Tengo que alejarme de esa puerta.');

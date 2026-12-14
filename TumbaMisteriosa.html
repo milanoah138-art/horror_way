@@ -169,15 +169,18 @@
             j.ocultar();
             j.sonido('susurro');
             await j.esperar(700);
+            if (j.vuelta) await j.voz('Volviste.');   // SEGUNDA PARTIDA: ella te recuerda
             await j.voz('¿Has visto a Puppet?');
             j.ocultar();
 
             // Se acerca entre parpadeos: lejos... más cerca... delante
+            // (en la segunda partida, a veces viene por el otro lado)
+            const lado = j.suceso('tumba_otro_lado') ? -1 : 1;
             await j.esperar(800);
-            await j.sombra('parpadeo', { x: 78, suelo: 64, alto: 26 });
+            await j.sombra('parpadeo', { x: lado > 0 ? 78 : 22, suelo: 64, alto: 26 });
             j.corazon(130, 6000);
             await j.esperar(1100);
-            await j.sombra('parpadeo', { x: 30, suelo: 86, alto: 52 });
+            await j.sombra('parpadeo', { x: lado > 0 ? 30 : 70, suelo: 86, alto: 52 });
             j.corazon(142, 6000);
             await j.esperar(600);
             j.sonido('boom', { volumen: 0.7 });
@@ -186,12 +189,13 @@
             await j.decir('Está aquí. La que encerraron en el sótano.');
             await j.murmullo('La señora del rincón.');
 
-            // Decisión final con tiempo: si no eliges, te quedas paralizado
+            // Decisión final con tiempo: si no eliges, te quedas paralizado.
+            // En la segunda partida hay menos tiempo: 8 segundos en vez de 12.
             const eleccion = await j.elegir('', [
                 { texto: 'Devolverle a Puppet', valor: 'puppet', si: j.tiene('puppet') || j.tiene('muneca') },
                 { texto: 'Abrir la caja de música', valor: 'caja' },
                 { texto: 'Huir hacia el bosque', valor: 'huir' }
-            ], { tiempo: 12000, alAcabar: 'paralizado' });
+            ], { tiempo: j.vuelta ? 8000 : 12000, alAcabar: 'paralizado' });
 
             if (eleccion === 'puppet') await finalVerdadero(j);
             else if (eleccion === 'caja') await finalNormal(j);
