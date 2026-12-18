@@ -16,6 +16,9 @@
        ESCENA 10 · EL JARDÍN Y EL CEMENTERIO  (3 vistas en la misma página)
        jardín (vela) → entrada del cementerio (verja) → cementerio (tumba)
        Música: Susurros_Cementerio.mp3 (sigue sonando entre las tres vistas)
+       Ruta B: las velas se encienden solas al llegar.
+       Ruta C: se apagan todas a la vez, una voz llama, y en el cementerio
+               hay espíritus caminando entre las tumbas.
        ================================================================= */
     HW.escena({
         id: 'jardin',
@@ -34,7 +37,24 @@
                     if (j.primeraVisita) {
                         j.base(90);
                         await j.decir('El jardín está comido por la maleza. Hace un frío que se mete en los huesos.');
-                        await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                        if (j.ruta === 'B') {
+                            // RUTA B: las velas se encienden solas
+                            await j.decir('Hay velas entre las plantas, todas apagadas.');
+                            await j.efecto('parpadeo');
+                            j.corazon(j.ritmo + 12, 4000);
+                            await j.accion('(En cuanto doy un paso, se encienden solas. Una tras otra.)');
+                        } else if (j.ruta === 'C') {
+                            // RUTA C: se apagan todas a la vez y una voz llama
+                            await j.decir('Hay velas encendidas entre las plantas. Decenas.');
+                            await j.efecto('parpadeo');
+                            j.corazon(j.ritmo + 16, 5000);
+                            await j.accion('(En cuanto pongo un pie en el jardín, se apagan todas a la vez.)');
+                            j.sonido('susurro', { volumen: 0.8 });
+                            await j.voz('Por aquí.');
+                            await j.accion('(Una a una, se vuelven a encender. Marcan un camino.)');
+                        } else {
+                            await j.decir('Hay velas encendidas entre las plantas. Alguien las ha encendido... hace poco.');
+                        }
                         j.objetivo('Sigue las velas.');
                     }
                 },
@@ -105,10 +125,20 @@
                         await j.decir('Lápidas torcidas, nombres borrados por el tiempo...');
                         j.ocultar();
                         await j.esperar(900);
-                        await j.sombra('parpadeo', { x: 64, suelo: 66, alto: 30, sinOjos: true });   // entre las tumbas
-                        j.corazon(122, 5000);
-                        await j.murmullo('Hay alguien entre las tumbas.');
-                        await j.decir('No... No hay nadie. Solo piedra y hiedra.');
+                        if (j.ruta === 'C') {
+                            // RUTA C: espíritus pálidos caminan entre las tumbas
+                            j.sombra('espectros', { duracion: 11000 });
+                            await j.esperar(2500);
+                            j.corazon(128, 6000);
+                            await j.decir('Hay gente entre las tumbas. Pálida. Camina sin tocar el suelo.');
+                            await j.murmullo('No me miran. Todavía.');
+                            await j.decir('Los que vinieron antes que yo. Los que se quedaron.');
+                        } else {
+                            await j.sombra('parpadeo', { x: 64, suelo: 66, alto: 30, sinOjos: true });   // entre las tumbas
+                            j.corazon(122, 5000);
+                            await j.murmullo('Hay alguien entre las tumbas.');
+                            await j.decir('No... No hay nadie. Solo piedra y hiedra.');
+                        }
                         await j.decir('Todas las lápidas tienen el nombre borrado. Todas menos una.');
                     }
                 },

@@ -13,9 +13,23 @@
     <script src="js/motor.js"></script>
     <script>
     /* =================================================================
-       ESCENA 6 · LA COCINA  (NUEVA)  · diario quemado + llave del sótano
+       ESCENA 6 · LA COCINA  · diario quemado de la madre
        Imagen: images/Cocina.jpg.
+       Ruta A: entre las tapas del diario está la llave del sótano.
+       Ruta B: en el diario está la llave del ático; al tomarla, el temblor.
+       Ruta C: la puerta estaba abierta; la llave del ático está en el mueble
+               y en la ventana aparece una cara.
        ================================================================= */
+    async function leerDiario(j) {
+        if (j.ruta === 'C') await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Entre las hojas todavía brillan las brasas.)');
+        else await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Todavía está caliente.)');
+        await j.leerNota('diario');
+        j.marcar('diario_leido');
+        if (j.ruta === 'C') await j.decir('El diario de la madre. Alguien intentó quemarlo... y sigue ardiendo. Ahora mismo.');
+        else await j.decir('El diario de la madre. Alguien intentó quemarlo... y no hace mucho.');
+        await j.decir('La caja de música era de la abuela y no podía dejar de sonar nunca. Y la niña escondió a Puppet.');
+    }
+
     HW.escena({
         id: 'cocina',
         titulo: 'La cocina',
@@ -24,13 +38,14 @@
         musica: 'audio/BackgroundMusic.mp3',
         colorLuz: '0, 230, 230',
         volver: { destino: 'PasilloCentro.html', texto: 'Volver al pasillo' },
-
         async alEntrar(j) {
-            if (j.primeraVisita) {
-                await j.decir('La cocina. Cables colgando del techo, escombros por todas partes... y un olor a quemado que no tiene sentido después de tantos años.');
+            if (!j.primeraVisita) return;
+            await j.decir('La cocina. Cables colgando del techo, escombros por todas partes... y un olor a quemado que no tiene sentido después de tantos años.');
+            if (j.ruta === 'C') {
+                j.corazon(j.ritmo + 8);
+                await j.decir('Hay humo. Poco, pero hay humo. Algo se está quemando ahora mismo.');
             }
         },
-
         zonas: [
             {
                 id: 'diario', nombre: 'Cuaderno quemado', tipo: 'examinar',
@@ -40,24 +55,59 @@
                         await j.decir('Ceniza y papel quemado. Ya no queda nada que leer.');
                         return;
                     }
-                    await j.accion('(Sobre la encimera hay un cuaderno medio quemado. Todavía está caliente.)');
-                    await j.leerNota('diario');
-                    j.marcar('diario_leido');
-                    await j.decir('El diario de la madre. Alguien intentó quemarlo... y no hace mucho.');
-                    await j.decir('La caja de música era de la abuela y no podía dejar de sonar nunca. Y la niña escondió a Puppet.');
-                    await j.decir('Entre las tapas chamuscadas hay algo metálico.');
-                    j.dar('llave_sotano');
-                    j.corazon(j.ritmo + 10);
-                    await j.decir('Una llave grande, negra de hollín. La del sótano.');
-                    j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
+                    await leerDiario(j);
+                    if (j.ruta === 'A') {
+                        await j.decir('Entre las tapas chamuscadas hay algo metálico.');
+                        j.dar('llave_sotano');
+                        j.corazon(j.ritmo + 10);
+                        await j.decir('Una llave grande, negra de hollín. La del sótano.');
+                        j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
+                    } else if (j.ruta === 'B') {
+                        // RUTA B: la llave del ático... y el temblor
+                        await j.decir('Entre las tapas chamuscadas hay algo metálico.');
+                        j.dar('llave_atico');
+                        await j.decir('Una llave pequeña y oxidada. La etiqueta dice «Ático».');
+                        j.objetivo('Sube al ático con la llave del ático (pasillo de arriba, al fondo).');
+                        j.corazon(118, 6000);
+                        await j.efecto('temblor');
+                        j.marcar('temblor');
+                        for (const v of [0.6, 0.8]) { j.sonido('golpe', { volumen: v }); await j.esperar(280); }
+                        await j.decir('¡Todo tiembla! Los platos saltan dentro del mueble.');
+                        await j.decir('Y arriba... arriba acaba de abrirse una puerta de golpe.');
+                        await j.murmullo('Algo se despertó. Y sabe que tengo la llave.');
+                    }
                 }
             },
             {
                 id: 'mueble', nombre: 'Mueble de cocina', tipo: 'examinar', pista: 'Abrir',
                 x: 5, y: 66, w: 25, h: 21,
                 async accion(j) {
-                    await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
-                    await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto nunca.');
+                    if (j.ruta === 'A') {
+                        await j.decir('Dentro del mueble hay tres platos apilados. Dos grandes... y uno pequeño.');
+                        await j.decir('El pequeño todavía tiene restos de comida. Como si alguien se hubiera levantado a mitad de la cena y no hubiera vuelto nunca.');
+                        return;
+                    }
+                    // RUTAS B y C: hay un plato más
+                    await j.decir('Dentro del mueble hay platos apilados. Dos grandes, uno pequeño...');
+                    j.corazon(j.ritmo + 8);
+                    await j.decir('...y un cuarto plato, limpio, sin una mota de polvo.');
+                    await j.murmullo('Pusieron uno más. Para mí.');
+                    if (j.ruta === 'C' && !j.flag('llave_atico_tomada')) {
+                        // RUTA C: la llave del ático está aquí, y el cuarto plato se rompe
+                        j.marcar('llave_atico_tomada');
+                        await j.accion('(Al apartar los platos, algo metálico suena al fondo del mueble.)');
+                        j.dar('llave_atico');
+                        await j.decir('Una llave pequeña y oxidada. La etiqueta dice «Ático».');
+                        j.objetivo('Sube al ático con la llave del ático (pasillo de arriba, al fondo).');
+                        j.ocultar();
+                        await j.esperar(700);
+                        j.sonido('golpe', { volumen: 1 });
+                        j.efecto('sacudida');
+                        j.corazon(140, 5000);
+                        await j.accion('(El cuarto plato salta del mueble y se rompe a mis pies.)');
+                        j.sonido('susurro', { volumen: 0.8 });
+                        await j.voz('Ese era el tuyo.');
+                    }
                 }
             },
             {
@@ -65,9 +115,22 @@
                 x: 40, y: 26, w: 13, h: 16,
                 async accion(j) {
                     await j.decir('Fuera, la niebla se pega al cristal.');
+                    if (j.ruta === 'C' && !j.flag('cara_cocina')) {
+                        // RUTA C: una cara se pega al cristal
+                        j.marcar('cara_cocina');
+                        j.ocultar();
+                        await j.esperar(900);
+                        await j.sombra('rostro', { x: 46.5, y: 34, alto: 22 });
+                        j.corazon(152, 6000);
+                        await j.decir('¡...!');
+                        await j.decir('Había una cara pegada al cristal. Con el pelo mojado sobre los ojos.');
+                        await j.murmullo('Dejó el vaho de su aliento en el vidrio. Estaba respirando.');
+                        return;
+                    }
                     j.corazon(j.ritmo + 12);
                     await j.decir('En el cristal hay la marca de una mano. Pequeña.');
-                    await j.murmullo('Está por fuera.');
+                    if (j.ruta === 'B') await j.murmullo('...Está por dentro.');
+                    else await j.murmullo('Está por fuera.');
                 }
             }
         ]

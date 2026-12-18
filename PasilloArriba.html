@@ -14,7 +14,13 @@
     <script>
     /* =================================================================
        ESCENA 3 · EL PASILLO DE ARRIBA  (habitaciones 1 y 2, ático)
+       Ruta A: la habitación 1 está abierta; la 2 se abre con el temblor.
+       Ruta B: la habitación 2 está abierta; la 1 se abre con el temblor.
+       Ruta C: las dos están atrancadas hasta el temblor del ático.
        ================================================================= */
+    const hab1Cerrada = (j) => j.ruta !== 'A' && !j.flag('temblor');
+    const hab2Cerrada = (j) => j.ruta !== 'B' && !j.flag('temblor');
+
     HW.escena({
         id: 'pasilloArriba',
         titulo: 'El pasillo de arriba',
@@ -23,21 +29,53 @@
         musica: 'audio/PasilloArriba.mp3',
         colorLuz: '255, 215, 0',
         volver: { destino: 'cabana-interior.html', texto: 'Bajar al salón' },
-
         async alEntrar(j) {
             if (j.primeraVisita) {
                 await j.decir('Arriba el aire está todavía más quieto. El pasillo parece no acabarse nunca.');
-                await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Voy a mirar detrás de cada una.');
+                if (j.ruta === 'B') {
+                    // RUTA B: el cuarto de la niña está abierto y llaman desde el ático
+                    await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Una de las puertas está abierta: la del cuarto de la niña.');
+                    await j.esperar(600);
+                    for (const v of [0.5, 0.65, 0.8]) { j.sonido('golpe', { volumen: v }); await j.esperar(650); }
+                    await j.esperar(500);
+                    j.corazon(j.ritmo + 14, 4000);
+                    await j.decir('Tres golpes secos. Vienen del ático.');
+                    await j.murmullo('Alguien está llamando. Desde dentro.');
+                } else if (j.ruta === 'C') {
+                    // RUTA C: todo cerrado... y un portazo detrás de una de las puertas
+                    await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Todas cerradas.');
+                    await j.esperar(700);
+                    j.sonido('portazo', { volumen: 0.8 });
+                    j.efecto('sacudida');
+                    j.corazon(j.ritmo + 20, 5000);
+                    await j.decir('¡Un portazo! Detrás de una de estas puertas.');
+                    await j.murmullo('Estaban todas cerradas. Alguien la abrió... y la volvió a cerrar.');
+                } else {
+                    await j.decir('Puertas a los dos lados y, al fondo, la subida al ático. Voy a mirar detrás de cada una.');
+                }
                 return;
             }
-            // Después del temblor de la Habitación 1, la puerta de la Habitación 2 se abre sola
-            if (j.flag('temblor') && !j.flag('hab2_abierta')) {
-                j.marcar('hab2_abierta');
-                j.sonido('puertaHabitacion2');
+            // Después del temblor, se abren las puertas que estaban atrancadas
+            if (j.flag('temblor') && !j.flag('hab2_abierta') && !j.flag('puertas_abiertas')) {
+                j.marcar('puertas_abiertas');
                 j.corazon(100);
-                await j.accion('(Un chirrido largo recorre el pasillo.)');
-                await j.decir('La segunda puerta. Antes estaba atrancada. Ahora está entreabierta.');
-                await j.decir('Como si alguien la hubiera abierto para mí.');
+                if (j.ruta === 'B') {
+                    j.sonido('puertaHabitacion1');
+                    await j.accion('(Un chirrido largo recorre el pasillo.)');
+                    await j.decir('La primera puerta. Antes estaba atrancada. Ahora está abierta de par en par.');
+                    await j.decir('Desde aquí se ve la cama. Y debajo de las sábanas hay algo. Algo que se mueve.');
+                } else if (j.ruta === 'C') {
+                    j.sonido('puertaHabitacion1');
+                    j.sonido('puertaHabitacion2');
+                    await j.accion('(Dos chirridos a la vez. Las dos puertas se abren solas, despacio.)');
+                    await j.decir('Las dos habitaciones. Estaban atrancadas y ahora me esperan abiertas.');
+                    await j.murmullo('No quiero elegir. No quiero entrar en ninguna.');
+                } else {
+                    j.sonido('puertaHabitacion2');
+                    await j.accion('(Un chirrido largo recorre el pasillo.)');
+                    await j.decir('La segunda puerta. Antes estaba atrancada. Ahora está entreabierta.');
+                    await j.decir('Como si alguien la hubiera abierto para mí.');
+                }
                 return;
             }
             // Al bajar del ático con la caja de música
@@ -52,26 +90,40 @@
                 await j.sombra('parpadeo', { x: 53, suelo: 58, alto: 17 });   // al fondo del pasillo
                 j.corazon(124, 5000);
                 await j.decir('Una voz de niña. Aquí mismo, a mi lado.');
-                await j.decir('«El ático es la última cerradura»... Y yo la he abierto. ¿Qué he dejado salir?');
+                if (j.flag('hoja_sotano') || (j.ruta !== 'C' && j.flag('portazo'))) await j.decir('«El ático es la última cerradura»... Y yo la he abierto. ¿Qué he dejado salir?');
+                else await j.decir('Y yo acabo de abrir el ático. ¿Qué he dejado salir?');
                 if (!j.tiene('puppet') && !j.tiene('muneca')) {
-                    if (j.flag('muneca_vista')) await j.decir('Puppet... La muñeca de la habitación de la niña tenía el puño cerrado.');
-                    else await j.decir('Puppet... Quizá quede algo en la otra habitación.');
+                    if (j.ruta === 'A') {
+                        if (j.flag('muneca_vista')) await j.decir('Puppet... La muñeca de la habitación de la niña tenía el puño cerrado.');
+                        else await j.decir('Puppet... Quizá quede algo en la otra habitación.');
+                    } else if (j.ruta === 'B') {
+                        await j.decir('Puppet... Alguien se lo quitó a la muñeca. ¿Dónde lo escondería?');
+                    } else if (j.flag('elia_vista')) {
+                        await j.decir('Puppet... Elia dijo que ella lo tiene. Abajo, en el círculo.');
+                    } else {
+                        await j.decir('Puppet... Tiene que estar en algún sitio de esta casa.');
+                    }
                 }
             }
         },
-
         zonas: [
             {
                 id: 'habitacion1', nombre: 'Primera habitación', tipo: 'puerta', forma: 'puerta',
+                cerrada: hab1Cerrada, textoCerrada: 'Atrancada',
                 x: 16, y: 21, w: 9.5, h: 66, marca: { y: 52 },
-                accion: (j) => j.ir('Habitacion1.html')
+                async accion(j) {
+                    if (!hab1Cerrada(j)) { await j.ir('Habitacion1.html'); return; }
+                    j.sonido('cerrada');
+                    j.corazon(j.ritmo + 5);
+                    await j.decir('No cede. Algo pesado la bloquea desde dentro.');
+                }
             },
             {
                 id: 'habitacion2', nombre: 'Segunda habitación', tipo: 'puerta', forma: 'puerta',
-                cerrada: (j) => !j.flag('temblor'), textoCerrada: 'Atrancada',
+                cerrada: hab2Cerrada, textoCerrada: 'Atrancada',
                 x: 76, y: 20, w: 8.8, h: 67, marca: { y: 52 },
                 async accion(j) {
-                    if (j.flag('temblor')) { await j.ir('Habitacion2.html'); return; }
+                    if (!hab2Cerrada(j)) { await j.ir('Habitacion2.html'); return; }
                     j.sonido('cerrada');
                     j.corazon(j.ritmo + 5);
                     await j.decir('No cede. Está atrancada... desde dentro.');

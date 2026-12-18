@@ -44,12 +44,12 @@
         llave_cocina: {
             nombre: 'Llave antigua',
             icono: ICONO.llave, color: '#c9a46a',
-            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». Estaba bajo la almohada, en la primera habitación.'
+            descripcion: 'Una llave de hierro con una etiqueta medio borrada: «Coc...». Abre la cocina.'
         },
         muneca: {
             nombre: 'Figurita de madera',
             icono: ICONO.muneca, color: '#d8b899',
-            descripcion: 'Una bailarina de madera, diminuta, con los brazos levantados. La muñeca del cuarto de la niña la tenía escondida en el puño.'
+            descripcion: 'Una bailarina de madera, diminuta, con los brazos levantados. Alguien la escondió para que nadie la encontrara.'
         },
         puppet: {
             nombre: 'Puppet',
@@ -59,12 +59,12 @@
         llave_sotano: {
             nombre: 'Llave del sótano',
             icono: ICONO.llave, color: '#9a9a9a',
-            descripcion: 'Una llave grande, ennegrecida por el fuego. Estaba entre las tapas del diario quemado.'
+            descripcion: 'Una llave grande, ennegrecida por el fuego. Abre el candado del sótano.'
         },
         llave_atico: {
             nombre: 'Llave del ático',
             icono: ICONO.llave, color: '#b0763a',
-            descripcion: 'Una llave pequeña y oxidada. La etiqueta dice «Ático». Estaba en el suelo del sótano, justo donde apareció la sombra.'
+            descripcion: 'Una llave pequeña y oxidada. La etiqueta dice «Ático».'
         },
         caja_musica: {
             nombre: 'Caja de música',
@@ -81,8 +81,36 @@
     /* ---------- Hojas y carteles ----------
        estilo: rasgada | adulta | quemada | etiqueta | lapida | periodico
        titular: (solo periódico) el titular grande de la noticia
-       diario: true  -> se guarda en la pestaña «Diario» de la mochila      */
+       diario: true  -> se guarda en la pestaña «Diario» de la mochila
+       texto: también puede ser una función que recibe { vuelta, ruta, finales }
+              (los finales vistos antes de esta partida) y devuelve el texto */
     const NOTAS = {
+        // Solo en la segunda partida: el protagonista encuentra una hoja con su
+        // propia letra. Lo que dice depende de los finales que ya se vieron.
+        mi_letra: {
+            nombre: 'Hoja con mi letra',
+            titulo: 'Una hoja doblada',
+            lugar: 'El salón · junto a la puerta',
+            estilo: 'adulta', diario: true,
+            firma: '— Yo',
+            texto(info) {
+                const f = info.finales || [];
+                const t = ['Si estás leyendo esto, ya estuviste aquí. No te vas a acordar. Yo tampoco me acordaba.',
+                           'No te fíes de tu memoria: la casa mueve las cosas de sitio.'];
+                if (f.includes('malo')) t.push('Y no huyas. Los que huyen terminan en los rincones.');
+                if (f.includes('normal')) t.push('No abras la caja si no tienes a Puppet. Lo que calmas sin él se viene contigo a casa.');
+                if (!f.includes('verdadero')) {
+                    // Pista para el final verdadero, según dónde esté Puppet en esta ruta
+                    if (info.ruta === 'B') t.push('Ella no quiere la caja: quiere a Puppet. Ya no está en la muñeca. Se lo quitó y lo escondió donde dormían sus padres.');
+                    else if (info.ruta === 'C') t.push('Ella no quiere la caja: quiere a Puppet. Y ahora lo tiene ella. Abajo, con ella.');
+                    else t.push('Ella no quiere la caja: quiere a Puppet. Elia nunca lo soltó. Busca entre sus cosas.');
+                }
+                else t.push('La última vez la dejé descansar, lo juro. Entonces, ¿quién me llamó esta vez?');
+                if (f.length >= 3) t.push('Ya lo sabes todo y aun así volviste. ¿Por qué siempre volvemos?');
+                t.push('Son las 3:10. Siempre son las 3:10.');
+                return t.join('\n');
+            }
+        },
         recorte: {
             nombre: 'Recorte de periódico',
             titulo: 'EL ECO DEL VALLE · Martes, 15 de noviembre de 1988',
@@ -204,7 +232,8 @@
         respiracion: { archivo: 'audio/Respiracion.mp3', sintetico: 'respiracion' },
         pasos:    { archivo: null, sintetico: 'pasos' },
         chillido: { archivo: null, sintetico: 'chillido' },
-        zumbido:  { archivo: null, sintetico: 'zumbido' }
+        zumbido:  { archivo: null, sintetico: 'zumbido' },
+        golpe:    { archivo: null, sintetico: 'golpe' }
     };
 
     /* ---------- Precarga ----------

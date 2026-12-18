@@ -304,3 +304,88 @@ Otros problemas:
 · Para cambiar lo sensible que es, en js/motor.js busca «RANGO_X» y
   «RANGO_Y»: son los grados que hay que girar el móvil para llegar al borde
   (menos grados = más sensible).
+
+
+12. VOLVER A JUGAR: TRES RECORRIDOS DISTINTOS
+--------------------------------------------
+
+Cada partida sigue un recorrido distinto, y cada uno da más miedo que el
+anterior. La pantalla del final lo avisa: «La casa te recuerda. Si vuelves a
+entrar, no será igual».
+
+  · Ruta A: la primera partida (la de siempre).
+  · Ruta B: la segunda partida.
+  · Ruta C: la tercera partida.
+  · A partir de la cuarta se van alternando B y C.
+
+Orden de las salas, llaves y Puppet en cada ruta:
+
+  RUTA A  Salón → Habitación 1 (llave de la cocina + temblor, que abre la
+          Habitación 2) → Habitación 2 (Puppet en el puño de la muñeca) →
+          Cocina (llave del sótano en el diario) → Sótano (llave del ático) →
+          Ático (caja a la izquierda; hoja y llave del jardín a la derecha) →
+          Jardín → Tumba. 12 segundos para decidir.
+
+  RUTA B  Salón → Habitación 2, que ya está abierta (llave del sótano detrás
+          de los arañazos de la pared; el puño de la muñeca está vacío) →
+          Sótano (la hoja está en el círculo; llave de la cocina) → Cocina
+          (llave del ático en el diario + temblor, que abre la Habitación 1) →
+          Habitación 1 (Puppet bajo la almohada) → Ático (al revés: caja a
+          la derecha; hoja y llave del jardín a la izquierda) → Jardín →
+          Tumba. 8 segundos para decidir.
+
+  RUTA C  Salón → Cocina, que está entreabierta (llave del ático en el
+          mueble) → Ático (al tomar la caja, temblor que abre las dos
+          habitaciones) → Habitación 1 (llave del sótano en la ventana) →
+          Habitación 2 (opcional: Elia aparece y dice dónde está Puppet) →
+          Sótano (la puerta se cierra nada más bajar; Puppet en el círculo;
+          llave del jardín en el suelo) → Jardín → Tumba. 6 segundos.
+
+Sustos propios de cada ruta:
+  · B: tres golpes en el ático, una cara pegada a la ventana del cuarto de
+    Elia, una figura al fondo del pasillo central, la marca de una mano
+    por dentro del cristal de la cocina, algo que respira bajo las sábanas,
+    la sábana de la escalera que se mueve, velas que se encienden solas y
+    la sombra que llega por el otro lado en la tumba.
+  · C: alguien llama a la puerta principal desde fuera, algo cruza el
+    pasillo, el cuarto plato se rompe («Ese era el tuyo»), una cara en la
+    ventana de la cocina, un portazo en el piso de arriba, algo detrás del
+    jugador en la escalera del ático, la cara del ático que golpea el
+    cristal, alguien acostado en la cama, la sombra esperando en el sótano,
+    espíritus entre las tumbas y la sombra encima en la tumba («Esta vez no
+    te vas»).
+  · En B y C, además, mientras se explora se oyen de vez en cuando
+    susurros, pasos o golpes, o la luz falla un momento (en C, más a
+    menudo).
+
+Lo que cambia siempre a partir de la segunda partida:
+  · La introducción: el protagonista siente que ya conoce el camino.
+  · Junto a sus pies, en el salón, hay una hoja escrita con su propia letra
+    («Hoja con mi letra», en el Diario). Lo que dice depende de los finales
+    ya vistos; si falta el verdadero, da una pista de dónde está Puppet en
+    esa ruta.
+  · Si ya se vio el final malo, hay una sombra al pie de la escalera del
+    salón. Si ya se vio el normal, reconoce la caja de música en el ático.
+    Si ya se vio el verdadero, recuerda la muñeca.
+  · En la cocina hay un cuarto plato. En la tumba, Elia dice «Volviste».
+  · Las frases que ya se leyeron en otra partida aparecen de golpe; lo
+    nuevo se sigue escribiendo letra a letra.
+
+Para tocarlo:
+  · En cada sala, «j.ruta» vale 'A', 'B' o 'C'. «j.vuelta» vale 0 en la
+    primera partida y 1, 2... después. «j.finalVisto('malo')» dice si ese
+    final ya se había visto.
+  · Las rutas se eligen en js/motor.js, en la función «rutaPara».
+  · Cada sala explica al principio qué cambia en cada ruta.
+  · Para volver a jugar como si fuera la primera vez, abre la consola del
+    navegador (F12) y escribe:  HW.borrarTodo()
+
+
+13. APARICIONES
+---------------
+
+  · La cara de las ventanas (ático; en la ruta B, el cuarto de Elia; en la
+    C, la cocina) se dibuja en js/motor.js («SVG_ROSTRO»).
+  · Los espíritus del final «La nana» y del cementerio (ruta C), y Elia, se
+    dibujan con «svgEspiritu»: figuras pálidas y translúcidas que flotan.
+  · La sombra negra (la señora del rincón) es «svgSombra».

@@ -23,6 +23,8 @@
     const CLAVE_PARTIDA = 'horrorWay_partida';
     const CLAVE_FINALES = 'horrorWay_finales';
     const CLAVE_AJUSTES = 'horrorWay_ajustes';
+    const CLAVE_VUELTAS = 'horrorWay_vueltas';   // partidas terminadas (con cualquier final)
+    const CLAVE_LEIDO = 'horrorWay_leido';       // frases ya leídas en alguna partida
     const VERSION = 2;
     const PORTADA = 'HorrorWay.html';
     const MODO_EDITOR = new URLSearchParams(location.search).has('editor');
@@ -87,6 +89,19 @@
     // Una partida cuenta como "empezada" cuando el jugador ya ha estado en alguna sala
     function partidaEmpezada(p) { return !!(p && p.visitas && Object.keys(p.visitas).length > 0); }
 
+    /* ---------- Segunda partida ----------
+       La casa "recuerda" las partidas anteriores. Cada partida guarda:
+         vuelta          cuántas partidas había terminado el jugador antes (0 = la primera)
+         finalesPrevios  qué finales había visto antes de empezar esta
+         semilla         un número al azar: decide qué cambia en esta partida
+                         (siempre lo mismo dentro de la misma partida, aunque se recargue) */
+    function partidasTerminadas() { return Math.max(almacen.leer(CLAVE_VUELTAS) || 0, finalesConseguidos().length); }
+    // Cada partida sigue un recorrido distinto:
+    //   A = la primera · B = la segunda (más miedo) · C = la tercera (todavía más)
+    //   A partir de la cuarta se alternan B y C.
+    function rutaPara(vuelta) { return vuelta <= 0 ? 'A' : vuelta === 1 ? 'B' : vuelta === 2 ? 'C' : (vuelta % 2 ? 'B' : 'C'); }
+    function semillaNueva() { return 1 + Math.floor(Math.random() * 2147483000); }
+
     function partidaNueva() {
         return {
             version: VERSION,
@@ -97,9 +112,39 @@
             visitas: {},
             examinado: {},
             corazon: 75,
-            corazonBase: 75
+            corazonBase: 75,
+            vuelta: partidasTerminadas(),
+            ruta: rutaPara(partidasTerminadas()),
+            finalesPrevios: finalesConseguidos().slice(),
+            semilla: semillaNueva()
         };
     }
+
+    // Un número entre 0 y 1 que depende de la semilla de la partida y de un nombre
+    function azar(nombre) {
+        let h = ((partida && partida.semilla) || 1) >>> 0;
+        for (let i = 0; i < nombre.length; i++) h = Math.imul(h ^ nombre.charCodeAt(i), 2654435761) >>> 0;
+        h ^= h >>> 16; h = Math.imul(h, 2246822507) >>> 0;
+        h ^= h >>> 13; h = Math.imul(h, 3266489909) >>> 0;
+        h ^= h >>> 16;
+        return (h >>> 0) / 4294967296;
+    }
+
+    // Huella corta de una frase, para recordar si ya se leyó sin guardar el texto entero
+    function huella(texto) {
+        let h = 5381;
+        for (let i = 0; i < texto.length; i++) h = (Math.imul(h, 33) ^ texto.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+    }
+    const Leidos = {
+        lista: null,
+        cargar() { if (!this.lista) this.lista = new Set(almacen.leer(CLAVE_LEIDO) || []); return this.lista; },
+        tiene(texto) { return this.cargar().has(huella(texto)); },
+        marcar(texto) {
+            const h = huella(texto); const l = this.cargar();
+            if (!l.has(h)) { l.add(h); almacen.escribir(CLAVE_LEIDO, [...l]); }
+        }
+    };
 
     let escenaActual = null;
     let vistaActual = null;
@@ -109,6 +154,10 @@
 
     let partida = almacen.leer(CLAVE_PARTIDA);
     if (!partida || partida.version !== VERSION) partida = null;
+    // Partidas guardadas antes de que existiera la segunda partida: cuentan como la primera
+    if (partida && partida.vuelta === undefined) { partida.vuelta = 0; partida.finalesPrevios = []; partida.semilla = semillaNueva(); }
+    // Partidas guardadas antes de que existieran las rutas: siguen por la de siempre
+    if (partida && !partida.ruta) partida.ruta = 'A';
     const ES_TACTIL = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     // En móviles y tabletas el juego se pone a pantalla completa al tocar la pantalla
     const ajustes = Object.assign({ volumen: 0.8, marcadores: true, pantallaCompleta: ES_TACTIL }, almacen.leer(CLAVE_AJUSTES) || {});
@@ -876,10 +925,11 @@
             this.visible = false;
             document.body.classList.remove('hw-dialogando');
         },
-        escribir(texto) {
+        escribir(texto, deGolpe) {
             const caja = UI.dialogo.querySelector('.hw-texto');
             caja.textContent = '';
             UI.dialogo.classList.remove('hw-listo');
+            if (deGolpe) { caja.textContent = texto; UI.dialogo.classList.add('hw-listo'); return Promise.resolve(); }
             this.escribiendo = true;
             return new Promise((res) => {
                 let i = 0; let t = null;
@@ -902,8 +952,12 @@
         },
         async decir(texto, op) {
             op = op || {};
+            // En la segunda partida, lo que ya se leyó en otra aparece de golpe;
+            // lo nuevo se sigue escribiendo letra a letra (así se nota qué ha cambiado)
+            const yaLeido = !!(partida && partida.vuelta && Leidos.tiene(texto));
+            Leidos.marcar(texto);
             this.mostrar(op.estilo, op.quien);
-            await this.escribir(texto);
+            await this.escribir(texto, yaLeido);
             if (op.auto) { await esperar(op.auto); return; }
             await new Promise((res) => {
                 this.esperando = res;
@@ -964,18 +1018,29 @@
 
     /* ---------- Hojas, carteles ---------- */
     let notaAbierta = null;
+    function infoPartidas() {
+        return { vuelta: (partida && partida.vuelta) || 0, ruta: (partida && partida.ruta) || 'A', finales: (partida && partida.finalesPrevios) || [] };
+    }
+
     function mostrarPapel(nota) {
         return new Promise((res) => {
             Dialogo.ocultar();
             const estilo = nota.estilo || 'rasgada';
             UI.nota.innerHTML = '';
             const papel = crear('div', 'hw-papel hw-' + estilo, UI.nota);
+            const textoNota = typeof nota.texto === 'function' ? nota.texto(infoPartidas()) : (nota.texto || '');
             if (nota.titulo) crear('h2', '', papel).textContent = nota.titulo;
             if (nota.titular) crear('h3', 'hw-titular', papel).textContent = nota.titular;   // titular del periódico
-            const cuerpo = crear('div', '', papel); cuerpo.textContent = nota.texto;
+            const cuerpo = crear('div', '', papel); cuerpo.textContent = textoNota;
             if (nota.firma) crear('span', 'hw-firma', papel).textContent = nota.firma;
             crear('span', 'hw-cerrar-nota', papel).textContent = ES_TACTIL ? 'toca para cerrar' : 'clic para cerrar';
             UI.nota.classList.add('hw-visible');
+            // Si la hoja no cabe en la pantalla, la letra se achica un poco hasta que quepa
+            let tam = parseFloat(getComputedStyle(papel).fontSize);
+            for (let i = 0; i < 10 && papel.scrollHeight > papel.clientHeight + 2 && tam > 12; i++) {
+                tam *= 0.92;
+                papel.style.fontSize = tam.toFixed(1) + 'px';
+            }
             const abierta = performance.now();
             const cerrar = () => {
                 if (performance.now() - abierta < 500) return;
@@ -1259,10 +1324,64 @@
         '<path d="M76 112 Q100 102 124 112 L160 286 Q100 300 40 286 Z"/><path d="M80 120 L52 210 L60 214 L88 132Z"/><path d="M120 120 L148 210 L140 214 L112 132Z"/>' +
         '<rect x="82" y="284" width="12" height="80" rx="5"/><rect x="106" y="284" width="12" height="80" rx="5"/></g></svg>';
 
+    // Cara pegada a un cristal: piel gris con grano, ojos hundidos, pelo mojado que le tapa
+    // parte de la cara, boca abierta y marcas de dedos en el vaho. Los bordes se pierden en la oscuridad.
     const SVG_ROSTRO =
-        '<svg viewBox="0 0 100 130"><ellipse cx="50" cy="62" rx="40" ry="54" fill="#d9dce6" fill-opacity=".88"/>' +
-        '<ellipse cx="34" cy="56" rx="8" ry="11" fill="#000"/><ellipse cx="66" cy="56" rx="8" ry="11" fill="#000"/>' +
-        '<ellipse cx="50" cy="96" rx="7" ry="4" fill="#111"/></svg>';
+        '<svg viewBox="0 0 140 190"><defs>' +
+        '<radialGradient id="hwPiel" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="#d4d8d0"/><stop offset=".5" stop-color="#9aa097"/><stop offset="1" stop-color="#2b2e2b"/></radialGradient>' +
+        '<radialGradient id="hwCuenca" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#030303"/><stop offset="1" stop-color="#1d1a18" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="hwBoca" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#0d0505"/><stop offset="1" stop-color="#2b1d1a" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="hwFundeCara" cx=".5" cy=".42" r=".55"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
+        '<mask id="hwMascaraCara"><rect width="140" height="190" fill="url(#hwFundeCara)"/></mask>' +
+        '<filter id="hwGrano" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="n"/>' +
+        '<feColorMatrix in="n" type="saturate" values="0" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>' +
+        '<feBlend in="SourceGraphic" in2="gm" mode="multiply"/></filter>' +
+        '<filter id="hwSuave" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>' +
+        '<filter id="hwVaho" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4"/></filter></defs>' +
+        '<g mask="url(#hwMascaraCara)">' +
+        '<path d="M22 70 C14 18 124 14 118 70 C126 120 122 168 116 190 L24 190 C16 168 14 120 22 70Z" fill="#070707"/>' +                 // pelo mojado detrás
+        '<g transform="rotate(-6 70 90)" filter="url(#hwSuave)">' +
+        '<path d="M70 26 C96 26 106 52 104 84 C102 118 90 154 70 164 C50 154 38 118 36 84 C34 52 44 26 70 26Z" fill="url(#hwPiel)" filter="url(#hwGrano)"/>' +
+        '<ellipse cx="48" cy="108" rx="8" ry="15" fill="#1e211e" opacity=".45"/><ellipse cx="92" cy="108" rx="8" ry="15" fill="#1e211e" opacity=".45"/>' +   // mejillas hundidas
+        '<path d="M40 76 C42 62 64 60 66 74 C68 90 58 96 50 94 C42 92 39 86 40 76Z" fill="url(#hwCuenca)"/>' +                         // ojo izquierdo, más grande
+        '<path d="M75 76 C77 64 97 64 98 76 C99 88 91 93 85 92 C79 91 74 86 75 76Z" fill="url(#hwCuenca)"/>' +
+        '<circle cx="55" cy="80" r="1.6" fill="#e9eee6"/><circle cx="85" cy="79" r="1.3" fill="#e9eee6"/>' +                          // pupilas diminutas, mirando
+        '<ellipse cx="66" cy="102" rx="2" ry="1.4" fill="#0a0a0a" opacity=".7"/><ellipse cx="74" cy="102" rx="2" ry="1.4" fill="#0a0a0a" opacity=".7"/>' +   // nariz
+        '<path d="M58 118 C62 112 78 112 82 118 C86 132 80 150 70 152 C60 150 54 132 58 118Z" fill="url(#hwBoca)"/>' +              // boca abierta
+        '<path d="M51 94 C50 104 52 114 49 126 M86 93 C88 106 85 116 88 130" stroke="#050505" stroke-width="1.6" opacity=".55" fill="none"/>' +   // lágrimas negras
+        '</g>' +
+        '<g stroke="#060606" fill="none" stroke-linecap="round" opacity=".9">' +                                                             // mechones mojados sobre la cara
+        '<path d="M44 30 C50 60 46 90 42 132" stroke-width="3.2"/><path d="M53 26 C58 50 56 66 52 92" stroke-width="2"/>' +
+        '<path d="M92 30 C86 62 90 98 96 140" stroke-width="3.6"/><path d="M99 34 C95 70 100 110 104 150" stroke-width="2.4"/>' +
+        '<path d="M64 24 C66 36 64 44 62 52" stroke-width="1.6"/></g>' +
+        '</g>' +
+        '<ellipse cx="70" cy="140" rx="30" ry="15" fill="#dfe5ea" opacity=".14" filter="url(#hwVaho)"/>' +                             // vaho del aliento
+        '<g stroke="#e4e9ee" stroke-linecap="round" opacity=".22" filter="url(#hwVaho)" fill="none" stroke-width="6">' +          // dedos arrastrados por el vaho
+        '<path d="M10 96 L14 150 M20 92 L22 156 M30 96 L30 150"/><path d="M130 100 L126 152 M120 96 L118 158 M110 100 L110 148"/></g>' +
+        '</svg>';
+
+    // Espíritu: figura humana pálida y translúcida (pelo largo, hombros, brazos caídos)
+    // con el vestido deshecho en jirones. La cara apenas se adivina.
+    function svgEspiritu() {
+        const n = ++idSombra;
+        return '<svg viewBox="0 0 200 420" preserveAspectRatio="xMidYMax meet"><defs>' +
+            '<linearGradient id="hwEsG' + n + '" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" stop-color="#f2f6ff" stop-opacity=".9"/><stop offset=".4" stop-color="#d8e2fb" stop-opacity=".66"/>' +
+            '<stop offset=".78" stop-color="#bccbee" stop-opacity=".22"/><stop offset="1" stop-color="#bccbee" stop-opacity="0"/></linearGradient>' +
+            '<filter id="hwEsF' + n + '" x="-50%" y="-20%" width="200%" height="140%">' +
+            '<feTurbulence type="fractalNoise" baseFrequency=".02 .045" numOctaves="2" seed="' + (7 + n) + '">' +
+            '<animate attributeName="baseFrequency" dur="6s" values=".02 .045;.03 .062;.02 .045" repeatCount="indefinite"/></feTurbulence>' +
+            '<feDisplacementMap in="SourceGraphic" scale="16"/><feGaussianBlur stdDeviation="1.5"/></filter></defs>' +
+            '<g filter="url(#hwEsF' + n + ')" fill="url(#hwEsG' + n + ')">' +
+            '<path d="M82 30 C80 6 120 6 118 30 C124 58 126 92 120 126 L80 126 C74 92 76 58 82 30Z" opacity=".55"/>' +             // pelo largo
+            '<ellipse cx="100" cy="36" rx="15" ry="19" transform="rotate(8 100 36)"/>' +                                          // cabeza, algo ladeada
+            '<path d="M93 54 L107 54 L108 66 L92 66Z"/>' +                                                                          // cuello
+            '<path d="M70 72 C82 62 118 62 130 72 C136 112 142 172 146 232 C152 296 166 350 176 414 C162 386 150 406 140 376 C130 414 118 384 108 418 C100 386 90 414 80 380 C70 408 58 386 44 414 C54 350 58 296 60 232 C62 172 64 112 70 72Z"/>' +
+            '<path d="M72 76 C58 116 54 164 54 212 C54 226 60 228 62 214 C64 170 72 128 84 92Z"/>' +                             // brazos caídos
+            '<path d="M128 76 C142 116 146 164 146 212 C146 226 140 228 138 214 C136 170 128 128 116 92Z"/></g>' +
+            '<g fill="#1a2232" opacity=".38" transform="rotate(8 100 36)"><ellipse cx="94" cy="35" rx="3.6" ry="4.6"/><ellipse cx="106" cy="35" rx="3.6" ry="4.6"/></g>' +
+            '</svg>';
+    }
 
     let sombraFija = null;
 
@@ -1336,7 +1455,9 @@
             return;
         }
         if (tipo === 'nina') {
-            const n = crear('div', 'hw-nina', UI.sombras, SVG_NINA);
+            // Elia: un espíritu de niña, pálido y con un brillo cálido
+            const n = crear('div', 'hw-nina-figura', UI.sombras, svgEspiritu());
+            if (op.x != null) n.style.left = op.x + '%';   // en % de la pantalla (por defecto, el centro)
             if (sombraFija) {
                 const s = sombraFija; sombraFija = null;
                 animar(s, [{ opacity: 0.75 }, { opacity: 0, filter: 'blur(12px)' }], { duration: 2500 }).then(() => s.remove());
@@ -1360,12 +1481,30 @@
             return;
         }
         if (tipo === 'rostro') {
+            // Una cara pegada al cristal, de golpe: golpe en el vidrio, chillido y la luz que falla.
+            // x, y: centro en % de la imagen · alto: tamaño en % de la imagen
             const r = crear('div', 'hw-rostro', UI.escenario, SVG_ROSTRO);
             r.style.left = (op.x != null ? op.x : 50) + '%';
             r.style.top = (op.y != null ? op.y : 40) + '%';
+            if (op.alto) r.style.height = op.alto + '%';
             r.style.zIndex = 6;
-            Sonido.efecto('susurro', { volumen: 0.7 });
-            await animar(r, [{ opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }], { duration: 550 });
+            Sonido.efecto('golpe', { volumen: 0.95 });
+            Sonido.efecto('chillido', { volumen: 0.75 });
+            Sonido.efecto('boom', { volumen: 0.6 });
+            sacudir();
+            const dura = op.duracion || 1500;
+            const anim = animar(r, [
+                { opacity: 0, transform: 'translate(-50%, -50%) scale(.55)' },
+                { opacity: 1, transform: 'translate(-50%, -50%) scale(1.12)', offset: 0.07 },
+                { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.15 },
+                { opacity: 0.95, transform: 'translate(-49%, -51%) scale(1.01)', offset: 0.4 },
+                { opacity: 1, transform: 'translate(-51%, -49.5%) scale(1)', offset: 0.6 },
+                { opacity: 0.92, transform: 'translate(-50%, -50%) scale(1.02)', offset: 0.85 },
+                { opacity: 0, transform: 'translate(-50%, -50%) scale(1.08)' }
+            ], { duration: dura, easing: 'linear' });
+            UI.telon.style.transition = 'none';
+            for (const [o, ms] of [[0.65, 60], [0, 110], [0.5, 50], [0, 0]]) { UI.telon.style.opacity = o; if (ms) await esperar(ms); }
+            await anim;
             r.remove();
             return;
         }
@@ -1424,25 +1563,35 @@
             return;
         }
         if (tipo === 'espectros') {
-            // Figuras que cruzan despacio, unas oscuras y otras pálidas. No espera: siguen solas.
+            // Espíritus pálidos y translúcidos que flotan despacio: unos cruzan, otros
+            // aparecen y se desvanecen donde están. No espera: siguen solos un rato.
             const fin = performance.now() + (op.duracion || 12000);
             const lanzar = () => {
                 if (performance.now() > fin || finalMostrado) return;
-                const sinFondo = !UI.fondo.getAttribute('src') || UI.escenario.classList.contains('hw-sin-imagen');
-                const palido = op.palidos || sinFondo || Math.random() < 0.5;
-                const e = crear('div', 'hw-espectro' + (palido ? ' hw-palido' : ''), UI.sombras, svgSombra());
-                if (palido) e.querySelector('.hw-ojos').style.opacity = '0';
-                const esc = 0.3 + Math.random() * 0.5;
-                e.style.height = (90 * esc) + 'vh';
-                e.style.bottom = ((1 - esc) * 24) + 'vh';
-                const izq = Math.random() < 0.5;
-                const max = 0.25 + Math.random() * 0.3;
-                animar(e, [
-                    { left: izq ? '-10%' : '110%', opacity: 0 },
-                    { opacity: max, offset: 0.25 }, { opacity: max, offset: 0.75 },
-                    { left: izq ? '110%' : '-10%', opacity: 0 }
-                ], { duration: 7000 + Math.random() * 5000, easing: 'linear' }).then(() => e.remove());
-                setTimeout(lanzar, 1400 + Math.random() * 2400);
+                const e = crear('div', 'hw-espiritu', UI.sombras, svgEspiritu());
+                const esc = 0.32 + Math.random() * 0.48;                // los pequeños parecen niños o más lejanos
+                e.style.height = (88 * esc) + 'vh';
+                e.style.bottom = ((1 - esc) * 22 + 2 + Math.random() * 4) + 'vh';   // flotan sin tocar el suelo
+                const max = 0.28 + Math.random() * 0.24;
+                if (Math.random() < 0.3) {
+                    // Aparece, mira... y se desvanece sin moverse casi
+                    const x = 15 + Math.random() * 70;
+                    e.style.left = x + '%';
+                    animar(e, [
+                        { opacity: 0, transform: 'translateX(-50%) translateY(3%)' },
+                        { opacity: max, offset: 0.3 }, { opacity: max * 0.6, offset: 0.55 }, { opacity: max, offset: 0.7 },
+                        { opacity: 0, transform: 'translateX(-50%) translateY(-4%)' }
+                    ], { duration: 4200 + Math.random() * 2500, easing: 'ease-in-out' }).then(() => e.remove());
+                } else {
+                    const izq = Math.random() < 0.5;
+                    if (!izq) e.classList.add('hw-espejo');
+                    animar(e, [
+                        { left: izq ? '-12%' : '112%', opacity: 0 },
+                        { opacity: max, offset: 0.25 }, { opacity: max * 0.55, offset: 0.5 }, { opacity: max, offset: 0.75 },
+                        { left: izq ? '112%' : '-12%', opacity: 0 }
+                    ], { duration: 9000 + Math.random() * 6000, easing: 'linear' }).then(() => e.remove());
+                }
+                setTimeout(lanzar, 1300 + Math.random() * 2200);
             };
             lanzar();
             return;
@@ -1616,6 +1765,26 @@
     const J = {
         get giroscopio() { return Giro.activo; },
         primeraVisita: false,
+        // ---- Segunda partida ----
+        // 0 en la primera partida; 1, 2... si el jugador ya terminó otras
+        get vuelta() { return (partida && partida.vuelta) || 0; },
+        // Recorrido de esta partida: 'A' (primera), 'B' (segunda) o 'C' (tercera)
+        get ruta() { return (partida && partida.ruta) || 'A'; },
+        // ¿Había visto este final antes de empezar esta partida?
+        finalVisto(id) { return !!partida && (partida.finalesPrevios || []).includes(id); },
+        // Elige una de las opciones: en la primera partida siempre la primera;
+        // después, una al azar (siempre la misma durante toda la partida)
+        variante(nombre, opciones) {
+            if (partida && partida.forzar && partida.forzar[nombre] !== undefined) return partida.forzar[nombre];
+            if (!J.vuelta) return opciones[0];
+            return opciones[Math.min(opciones.length - 1, Math.floor(azar('v:' + nombre) * opciones.length))];
+        },
+        // ¿Pasa este suceso en esta partida? Nunca en la primera; después, al azar
+        suceso(nombre, probabilidad) {
+            if (partida && partida.forzar && partida.forzar[nombre] !== undefined) return !!partida.forzar[nombre];
+            if (!J.vuelta) return false;
+            return azar('s:' + nombre) < (probabilidad == null ? 0.5 : probabilidad);
+        },
         decir(textos, op) {
             const lista = Array.isArray(textos) ? textos : [textos];
             return lista.reduce((p, t) => p.then(() => Dialogo.decir(t, Object.assign({ estilo: 'monologo' }, op))), Promise.resolve());
@@ -1680,6 +1849,7 @@
         const f = D.FINALES[id];
         finalMostrado = true;
         Dialogo.ocultar();
+        almacen.escribir(CLAVE_VUELTAS, partidasTerminadas() + 1);
         const lista = finalesConseguidos();
         if (!lista.includes(id)) { lista.push(id); almacen.escribir(CLAVE_FINALES, lista); }
         almacen.borrar(CLAVE_PARTIDA);
@@ -1700,6 +1870,7 @@
             const li = crear('li', lista.includes(k) ? 'hw-conseguido' : '', ul);
             li.textContent = lista.includes(k) ? D.FINALES[k].titulo : '???';
         });
+        crear('p', 'hw-final-recuerda', UI.final).textContent = 'La casa te recuerda. Si vuelves a entrar, no será igual.';
         const btn = crear('button', 'hw-boton-portada hw-secundario', UI.final, 'Volver al inicio');
         btn.style.marginTop = '18px';
         btn.addEventListener('click', () => {
@@ -1890,7 +2061,30 @@
         ocupado = false;
         document.body.classList.remove('hw-ocupado');
         refrescarZonas();
+        SustosSueltos.iniciar();
     }
+
+    /* ---------- Sustos sueltos (rutas B y C) ----------
+       Mientras se explora, de vez en cuando se oye algo: un susurro, pasos,
+       un golpe... o la luz falla un momento. En la ruta C, más a menudo. */
+    const SustosSueltos = {
+        iniciar() {
+            const ruta = partida && partida.ruta;
+            if (!ruta || ruta === 'A' || MODO_EDITOR || escenaActual.sinSustosSueltos) return;
+            const [min, max] = ruta === 'C' ? [15000, 28000] : [26000, 45000];
+            const siguiente = () => setTimeout(() => { this.uno(ruta); siguiente(); }, min + Math.random() * (max - min));
+            siguiente();
+        },
+        uno(ruta) {
+            if (ocupado || finalMostrado || Dialogo.visible || notaAbierta || document.hidden) return;
+            const r = Math.random();
+            if (r < 0.3) Sonido.efecto('susurro', { volumen: 0.22 });
+            else if (r < 0.55) Sonido.efecto('pasos', { volumen: 0.28 });
+            else if (r < 0.75) Sonido.efecto('golpe', { volumen: 0.3 });
+            else efecto('parpadeo');
+            if (ruta === 'C') Corazon.fijar(Corazon.valor + 8, 3000);
+        }
+    };
 
     /* =================================================================
        PORTADA (HorrorWay.html)
@@ -1974,7 +2168,8 @@
             UI.negro.style.opacity = '0';
             if (parte.volumen != null) Musica.volumen(parte.volumen, 2500);
             await esperar(1300);
-            for (const t of parte.textos) await Dialogo.decir(t, { estilo: 'monologo' });
+            const textos = (partida.vuelta && parte.textosVuelta) || parte.textos;
+            for (const t of textos) await Dialogo.decir(t, { estilo: 'monologo' });
             Dialogo.ocultar();
         }
         UI.escenario.style.transition = '';
@@ -1990,6 +2185,6 @@
         // Para depurar desde la consola del navegador:
         get partida() { return partida; },
         reiniciar() { almacen.borrar(CLAVE_PARTIDA); location.href = PORTADA; },
-        borrarTodo() { almacen.borrar(CLAVE_PARTIDA); almacen.borrar(CLAVE_FINALES); location.href = PORTADA; }
+        borrarTodo() { [CLAVE_PARTIDA, CLAVE_FINALES, CLAVE_VUELTAS, CLAVE_LEIDO].forEach((k) => almacen.borrar(k)); location.href = PORTADA; }
     };
 })();

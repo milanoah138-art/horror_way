@@ -19,6 +19,7 @@
          · Descanso (verdadero): devolver a Puppet  → hace falta la figurita.
          · La nana (normal):     abrir la caja de música sin Puppet.
          · El precio (malo):     huir, o quedarse paralizado (se acaba el tiempo).
+       Tiempo para decidir: 12 s en la ruta A, 8 s en la B y 6 s en la C.
 
        Imágenes de los epílogos (si no existen, se ve un fondo oscuro):
          images/CasaProtagonista.jpg        la casa del protagonista, al amanecer
@@ -36,7 +37,8 @@
         j.ocultar();
         await j.sombra('nina');
         await j.voz('Puppet...', { quien: 'Elia', estilo: 'nina' });
-        await j.voz('Lo escondí en la mano de mi muñeca para que no estuviera solo.', { quien: 'Elia', estilo: 'nina' });
+        if (j.ruta === 'A') await j.voz('Lo escondí en la mano de mi muñeca para que no estuviera solo.', { quien: 'Elia', estilo: 'nina' });
+        else await j.voz('Ella me lo quitó y lo escondió para que nadie me lo devolviera. Pero tú lo encontraste.', { quien: 'Elia', estilo: 'nina' });
         await j.voz('Gracias por traérmelo.', { quien: 'Elia', estilo: 'nina' });
         j.ocultar();
         j.corazon(84, 10000);
@@ -169,16 +171,26 @@
             j.ocultar();
             j.sonido('susurro');
             await j.esperar(700);
+            if (j.vuelta) await j.voz('Volviste.');   // SEGUNDA PARTIDA: ella te recuerda
+            if (j.ruta === 'C') await j.voz('Esta vez no te vas.');
             await j.voz('¿Has visto a Puppet?');
             j.ocultar();
 
             // Se acerca entre parpadeos: lejos... más cerca... delante
+            // (en las rutas B y C viene por el otro lado; en la C, también por detrás)
+            const lado = j.ruta === 'A' ? 1 : -1;
             await j.esperar(800);
-            await j.sombra('parpadeo', { x: 78, suelo: 64, alto: 26 });
+            await j.sombra('parpadeo', { x: lado > 0 ? 78 : 22, suelo: 64, alto: 26 });
             j.corazon(130, 6000);
             await j.esperar(1100);
-            await j.sombra('parpadeo', { x: 30, suelo: 86, alto: 52 });
+            await j.sombra('parpadeo', { x: lado > 0 ? 30 : 70, suelo: 86, alto: 52 });
             j.corazon(142, 6000);
+            if (j.ruta === 'C') {
+                await j.esperar(500);
+                j.sonido('susurro', { volumen: 0.9 });
+                await j.sombra('parpadeo', { x: 50, escala: 1 });   // justo delante, encima
+                j.corazon(150, 6000);
+            }
             await j.esperar(600);
             j.sonido('boom', { volumen: 0.7 });
             await j.sombra('acecho', { duracion: 1800 });
@@ -186,12 +198,13 @@
             await j.decir('Está aquí. La que encerraron en el sótano.');
             await j.murmullo('La señora del rincón.');
 
-            // Decisión final con tiempo: si no eliges, te quedas paralizado
+            // Decisión final con tiempo: si no eliges, te quedas paralizado.
+            // Ruta A: 12 segundos · ruta B: 8 · ruta C: 6.
             const eleccion = await j.elegir('', [
                 { texto: 'Devolverle a Puppet', valor: 'puppet', si: j.tiene('puppet') || j.tiene('muneca') },
                 { texto: 'Abrir la caja de música', valor: 'caja' },
                 { texto: 'Huir hacia el bosque', valor: 'huir' }
-            ], { tiempo: 12000, alAcabar: 'paralizado' });
+            ], { tiempo: { A: 12000, B: 8000, C: 6000 }[j.ruta] || 8000, alAcabar: 'paralizado' });
 
             if (eleccion === 'puppet') await finalVerdadero(j);
             else if (eleccion === 'caja') await finalNormal(j);

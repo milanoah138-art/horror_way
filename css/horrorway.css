@@ -427,31 +427,52 @@ body.hw-editor .hw-rotulo { display: none; }
 .hw-espectro.hw-palido { filter: blur(3.5px) drop-shadow(0 0 18px rgba(220, 230, 255, 0.55)); }
 .hw-espectro.hw-palido svg { filter: invert(1) sepia(0.15) brightness(0.92); }
 
+/* Espíritus pálidos (final «La nana» y cementerio): translúcidos, flotan y brillan un poco */
+.hw-espiritu {
+    position: absolute;
+    bottom: 0;
+    aspect-ratio: 200 / 420;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    filter: blur(1.2px) drop-shadow(0 0 18px rgba(190, 210, 255, 0.7));
+}
+.hw-espiritu svg { width: 100%; height: 100%; display: block; overflow: visible; animation: hwFlota 4.6s ease-in-out infinite; }
+.hw-espiritu.hw-espejo svg { transform: scaleX(-1); animation-name: hwFlotaEspejo; }
+@keyframes hwFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3.5%); } }
+@keyframes hwFlotaEspejo { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-3.5%); } }
+
 @keyframes hwRespira {
     0%, 100% { transform: scale(1, 1); }
     50%      { transform: scale(1.025, 1.04); }
 }
 
-.hw-nina {
+/* La figura luminosa de Elia (no confundir con #hw-dialogo.hw-nina, su forma de hablar) */
+.hw-nina-figura {
     position: absolute;
     left: 50%;
-    bottom: 6vh;
-    height: 52vh;
-    aspect-ratio: 200 / 400;
+    bottom: 9vh;
+    height: 46vh;
+    aspect-ratio: 200 / 420;
     transform: translateX(-50%);
     opacity: 0;
-    filter: drop-shadow(0 0 25px rgba(255, 245, 220, 0.9));
+    mix-blend-mode: screen;
+    filter: sepia(0.35) brightness(1.08) blur(0.8px) drop-shadow(0 0 26px rgba(255, 236, 200, 0.85));
 }
+.hw-nina-figura svg { animation: hwFlota 5s ease-in-out infinite; }
 
-.hw-nina svg, .hw-rostro svg { width: 100%; height: 100%; display: block; }
+.hw-nina-figura svg, .hw-rostro svg { width: 100%; height: 100%; display: block; }
 
 .hw-rostro {
     position: absolute;
-    width: 9vh;
-    aspect-ratio: 100 / 130;
+    height: 26%;                 /* en % de la imagen; cada escena puede cambiarlo */
+    width: auto;
+    aspect-ratio: 140 / 180;
     transform: translate(-50%, -50%);
     opacity: 0;
-    filter: blur(1.5px);
+    pointer-events: none;
+    filter: blur(0.5px) contrast(1.15) drop-shadow(0 0 14px rgba(0, 0, 0, 0.85));
 }
 
 /* ---------------------------------------------------------------------
@@ -1246,6 +1267,18 @@ body.hw-dialogando { }
 }
 
 #hw-final li.hw-conseguido { color: #f3d9a4; border-color: rgba(243, 217, 164, 0.5); }
+
+/* Aviso de que la casa recuerda: la próxima partida será distinta */
+#hw-final .hw-final-recuerda {
+    margin: 4px 0 0;
+    font-size: clamp(0.85rem, 1.6vw, 1rem);
+    letter-spacing: 0.06em;
+    color: #a3392f;
+    text-shadow: 0 0 12px rgba(163, 57, 47, 0.45);
+    opacity: 0;
+    animation: hwRecuerda 2.5s ease 3s forwards;
+}
+@keyframes hwRecuerda { to { opacity: 0.95; } }
 
 /* ---------------------------------------------------------------------
    PORTADA (HorrorWay.html)

@@ -14,7 +14,13 @@
     <script>
     /* =================================================================
        ESCENA 8 · LA ESCALERA DEL ÁTICO  (trampilla con candado)
+       Ruta A: la figura blanca es "solo una sábana".
+       Ruta B: la sábana se mueve hacia el jugador.
+       Ruta C: la sábana no se mueve... lo que se mueve está detrás de él.
        ================================================================= */
+    // ¿Ya leyó la Página 2 (la del sótano, «El ático es la última cerradura»)?
+    const leyoPagina2 = (j) => j.flag('hoja_sotano') || (j.ruta !== 'C' && j.flag('portazo'));
+
     HW.escena({
         id: 'subirAtico',
         titulo: 'La escalera del ático',
@@ -23,14 +29,12 @@
         musica: 'audio/BackgroundMusic.mp3',
         colorLuz: '255, 215, 0',
         volver: { destino: 'PasilloArriba.html', texto: 'Volver al pasillo' },
-
         async alEntrar(j) {
             if (j.primeraVisita) {
                 await j.decir('Una escalera estrecha y sin luz. Aquí cuesta respirar.');
                 await j.decir('Arriba, una trampilla con candado. Hay tanto silencio que oigo mi propio pulso.');
             }
         },
-
         zonas: [
             {
                 id: 'trampilla', nombre: 'Trampilla del ático', tipo: 'subir',
@@ -47,7 +51,8 @@
                         j.marcar('atico_abierto');
                         j.quitar('llave_atico', { usado: true });
                         await j.decir('La llave encaja.');
-                        await j.murmullo('«El ático es la última cerradura»... No debería abrirla.');
+                        if (leyoPagina2(j)) await j.murmullo('«El ático es la última cerradura»... No debería abrirla.');
+                        else await j.murmullo('Algo me dice que no debería abrirla.');
                         await j.decir('Pero es la única forma de salir de aquí.');
                         j.sonido('escaleraAtico');
                         await j.decir('Al abrir la trampilla baja una corriente helada... con olor a polvo y a flores secas.');
@@ -70,7 +75,24 @@
                     await j.decir('Al fondo hay una figura blanca. Inmóvil.');
                     j.corazon(j.ritmo + 15, 4000);
                     await j.decir('Es una sábana. Una sábana vieja colgada del techo. Nada más.');
-                    await j.murmullo('Las sábanas no tienen forma de vestido.');
+                    if (j.ruta === 'B') {
+                        // RUTA B: la sábana se mueve
+                        j.ocultar();
+                        await j.sombra('parpadeo', { x: 78, suelo: 80, alto: 58, sinOjos: true });
+                        j.corazon(j.ritmo + 20, 5000);
+                        await j.decir('¿Se movió? Está más cerca. Está más cerca que antes.');
+                    } else if (j.ruta === 'C') {
+                        // RUTA C: lo que se mueve está detrás
+                        await j.accion('(Algo me respira en la nuca.)');
+                        j.ocultar();
+                        await j.esperar(400);
+                        j.corazon(170, 7000);
+                        await j.sombra('grande');
+                        await j.decir('La sábana no se movió.');
+                        await j.murmullo('Lo que estaba detrás de mí, sí.');
+                    } else {
+                        await j.murmullo('Las sábanas no tienen forma de vestido.');
+                    }
                 }
             }
             // Para bajar se usa el botón "Volver al pasillo"

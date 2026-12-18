@@ -14,9 +14,33 @@
     <script>
     /* =================================================================
        ESCENA 1 · EL SALÓN (antes cabaña-interior.html)
+       Cada partida sigue un recorrido (j.ruta): A la primera, B la segunda y
+       C la tercera, cada una con más miedo. Ver LEEME.txt, apartado 12.
        Zonas en % de la imagen: x, y = esquina superior izquierda; w, h = tamaño.
        Para recolocarlas abre esta página con ?editor al final de la dirección.
        ================================================================= */
+    // SEGUNDA PARTIDA: la casa recuerda al jugador
+    async function laCasaRecuerda(j) {
+        // Si ya vio el final malo, la "sombra nueva" sigue en su rincón, junto a la escalera
+        if (j.finalVisto('malo')) {
+            j.ocultar();
+            await j.esperar(600);
+            await j.sombra('rincon', { x: 22, suelo: 82, alto: 46, opacidad: 0.75, duracion: 3200 });
+            j.corazon(j.ritmo + 14, 5000);
+            await j.decir('Al pie de la escalera hay una sombra. Busco el mueble que la proyecta... y no hay ninguno.');
+            await j.murmullo('Está quieta. Como alguien que espera su turno.');
+            j.efecto('parpadeo');
+            await j.sombra('ocultar', { duracion: 300 });
+            await j.decir('La linterna parpadea. Cuando vuelve la luz, la escalera está vacía.');
+        }
+        // Una hoja escrita con su propia letra
+        await j.accion('(Al bajar la linterna, veo una hoja doblada junto a mis pies. Hace un momento no estaba ahí.)');
+        await j.leerNota('mi_letra');
+        j.corazon(j.ritmo + 10, 4000);
+        await j.decir('Conozco esta letra. Es la mía.');
+        await j.murmullo('Yo no escribí esto. No pude escribirlo. Es la primera vez que vengo... ¿verdad?');
+    }
+
     HW.escena({
         id: 'salon',
         titulo: 'El salón',
@@ -35,6 +59,17 @@
                 await j.accion('(A mi espalda, la puerta se cierra de un portazo.)');
                 await j.decir('Estaba abierta de par en par cuando llegué. Ahora no se mueve ni a empujones.');
                 await j.decir('Ha sido el viento. Tiene que haber sido el viento.');
+                if (j.vuelta) await laCasaRecuerda(j);
+                if (j.ruta === 'B') j.base(80);
+                if (j.ruta === 'C') {
+                    // RUTA C: alguien llama a la puerta principal... desde fuera
+                    j.base(84);
+                    await j.esperar(700);
+                    for (const v of [0.6, 0.75, 0.95]) { j.sonido('golpe', { volumen: v }); await j.esperar(650); }
+                    j.corazon(j.ritmo + 18, 5000);
+                    await j.decir('Tres golpes en la puerta principal. Desde fuera.');
+                    await j.murmullo('Hace un momento no podía salir. Ahora alguien quiere entrar.');
+                }
                 await j.decir('Las escaleras suben a la izquierda. De frente, un pasillo oscuro. A la derecha, una puerta acristalada que da al jardín.');
                 await j.decir('Vale. Si no puedo salir por donde he entrado, saldré por otro sitio.');
                 j.objetivo('Encuentra otra salida: la puerta principal no se abre.');
@@ -54,10 +89,18 @@
                 await j.murmullo('Estoy solo en esta casa. ¿Verdad?');
                 j.ocultar();
                 await j.esperar(800);
-                // La luz falla y, en la puerta del pasillo del fondo, hay alguien
-                await j.sombra('parpadeo', { x: 49, suelo: 76, alto: 28 });
-                j.corazon(128, 6000);
-                await j.decir('¡Había alguien en la puerta del pasillo! Alto. Quieto. Mirándome.');
+                if (j.ruta === 'C') {
+                    // RUTA C: la luz falla y está a un paso, delante de mí
+                    await j.sombra('parpadeo', { x: 58, escala: 0.95 });
+                    j.sonido('chillido', { volumen: 0.6 });
+                    j.corazon(140, 6000);
+                    await j.decir('¡Estaba aquí! A un paso de mí. Tan alta que tuve que levantar la cabeza para verla.');
+                } else {
+                    // La luz falla y, en la puerta del pasillo del fondo, hay alguien
+                    await j.sombra('parpadeo', { x: 49, suelo: 76, alto: 28 });
+                    j.corazon(128, 6000);
+                    await j.decir('¡Había alguien en la puerta del pasillo! Alto. Quieto. Mirándome.');
+                }
                 await j.decir('Ya no está.');
                 j.musica.volumen(0.3, 4000);
                 await j.decir('La llave del jardín me quema en el bolsillo. Es ahora o nunca.');

@@ -13,9 +13,25 @@
     <script src="js/motor.js"></script>
     <script>
     /* =================================================================
-       ESCENA 4 · LA PRIMERA HABITACIÓN  (llave de la cocina + temblor)
-       Imagen: una cama deshecha junto a una ventana grande (el cuarto de los padres).
+       ESCENA 4 · LA PRIMERA HABITACIÓN  (el cuarto de los padres)
+       Imagen: una cama deshecha junto a una ventana grande.
+       Ruta A: bajo la almohada está la llave de la cocina; al tomarla, el temblor.
+       Ruta B: bajo la almohada está Puppet (alguien lo escondió aquí).
+       Ruta C: algo hay en la cama; la llave del sótano está en la ventana.
        ================================================================= */
+    // Puppet: si ya se vio el hueco de la caja del ático, se reconoce como Puppet
+    async function tomarPuppet(j) {
+        j.marcar('puppet_tomado');
+        if (j.flag('hueco_visto')) {
+            j.dar('puppet');
+            if (j.tiene('llave_jardin') || j.flag('jardin_abierto')) j.objetivo('Ve al jardín: la puerta está en el salón.');
+            await j.decir('Es del tamaño exacto del hueco de la caja del ático. Tengo que devolverlo a su sitio.');
+        } else {
+            j.dar('muneca');
+            await j.decir('Me lo llevo. No sé por qué, pero siento que alguien quiere que lo haga.');
+        }
+    }
+
     HW.escena({
         id: 'habitacion1',
         titulo: 'La primera habitación',
@@ -24,20 +40,59 @@
         musica: 'audio/BackgroundMusic.mp3',
         colorLuz: '255, 120, 60',
         volver: { destino: 'PasilloArriba.html', texto: 'Volver al pasillo' },
-
         async alEntrar(j) {
             j.sonido('puertaHabitacion1', { volumen: 0.7 });
-            if (j.primeraVisita) {
-                await j.decir('Esta habitación está helada. Huele a cerrado y a algo metálico, como a monedas viejas.');
-                await j.decir('Una cama deshecha junto a la ventana, como si alguien se hubiera levantado de un salto en mitad de la noche.');
+            if (!j.primeraVisita) return;
+            await j.decir('Esta habitación está helada. Huele a cerrado y a algo metálico, como a monedas viejas.');
+            if (j.ruta === 'C') {
+                await j.decir('La cama está hecha. Y debajo de la sábana hay un bulto. Del tamaño de una persona.');
+                j.corazon(j.ritmo + 14, 5000);
+                await j.murmullo('No se mueve. No se mueve.');
+                return;
+            }
+            await j.decir('Una cama deshecha junto a la ventana, como si alguien se hubiera levantado de un salto en mitad de la noche.');
+            if (j.ruta === 'B') {
+                // RUTA B: algo respira bajo las sábanas
+                await j.esperar(700);
+                j.sonido('respiracion', { volumen: 0.8 });
+                j.corazon(j.ritmo + 16, 5000);
+                await j.decir('Hay algo debajo de las sábanas. Y respira.');
+                await j.accion('(Agarro las sábanas y las levanto de un tirón.)');
+                await j.decir('Nada. Solo el hueco de un cuerpo en el colchón. Todavía tibio.');
             }
         },
-
         zonas: [
             {
                 id: 'cama', nombre: 'Cama', tipo: 'examinar',
                 x: 12, y: 74, w: 48, h: 20, marca: { x: 50, y: 35 },
                 async accion(j) {
+                    if (j.ruta === 'C') {
+                        if (j.flag('bulto')) { await j.decir('No pienso volver a tocar esa cama.'); return; }
+                        // RUTA C: lo que hay en la cama se incorpora
+                        j.marcar('bulto');
+                        await j.accion('(Agarro el borde de la sábana. Cuento hasta tres. Tiro.)');
+                        j.ocultar();
+                        j.sonido('chillido', { volumen: 0.85 });
+                        await j.sombra('parpadeo', { x: 36, escala: 0.9 });
+                        j.efecto('sacudida');
+                        j.corazon(158, 7000);
+                        await j.decir('¡Había alguien acostado! Se incorporó de golpe, a un palmo de mi cara.');
+                        await j.murmullo('Ya no está. La cama está vacía. Está vacía.');
+                        return;
+                    }
+                    if (j.ruta === 'B') {
+                        if (!j.flag('puppet_tomado') && !j.tiene('puppet') && !j.tiene('muneca')) {
+                            await j.accion('(Levanto la almohada.)');
+                            await j.decir('Debajo hay una bailarina de madera, diminuta, con los brazos levantados.');
+                            j.corazon(j.ritmo + 8);
+                            await j.decir('Puppet. ¿Qué hace aquí, en la cama de sus padres? Alguien lo trajo hasta aquí para esconderlo.');
+                            await tomarPuppet(j);
+                            return;
+                        }
+                        await j.decir('Las sábanas siguen revueltas. En el colchón todavía se marca la forma de un cuerpo.');
+                        return;
+                    }
+                    // RUTA A
                     if (j.flag('llave_cocina_tomada')) {
                         await j.decir('Las sábanas siguen revueltas. En el colchón todavía se marca la forma de un cuerpo.');
                         j.corazon(j.ritmo + 8);
@@ -66,6 +121,16 @@
                     await j.decir('La luna apenas atraviesa la niebla. Fuera solo hay bosque...');
                     await j.decir('...y, entre los árboles, unas piedras pálidas y torcidas, puestas en fila. Lápidas.');
                     j.marcar('vio_lapidas');
+                    if (j.ruta === 'C' && !j.flag('llave_sotano_tomada')) {
+                        // RUTA C: la llave del sótano está en el alféizar
+                        j.marcar('llave_sotano_tomada');
+                        await j.accion('(En el alféizar, entre el polvo y las moscas muertas, brilla algo metálico.)');
+                        j.dar('llave_sotano');
+                        j.corazon(j.ritmo + 10);
+                        await j.decir('Una llave grande, negra de hollín. La del sótano.');
+                        await j.murmullo('Abajo. Siempre termina mandándome abajo.');
+                        j.objetivo('Baja al sótano: la puerta del fondo del pasillo central.');
+                    }
                 }
             }
             // Para salir se usa el botón "Volver al pasillo" (en la imagen no se ve la puerta)
