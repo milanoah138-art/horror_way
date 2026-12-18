@@ -157,6 +157,16 @@
                     }
                     j.corazon(j.ritmo + 6);
                     await j.decir('Por un momento me pareció ver a alguien entre ellos. Alguien pequeño, mirando hacia esta ventana.');
+                    // SEGUNDA PARTIDA (a veces): algo golpea el cristal
+                    if (j.suceso('hab2_cristal') && !j.flag('cristal')) {
+                        j.marcar('cristal');
+                        await j.esperar(500);
+                        j.sonido('golpe', { volumen: 0.9 });
+                        j.efecto('sacudida');
+                        j.corazon(j.ritmo + 18, 4000);
+                        await j.decir('¡Algo acaba de golpear el cristal! Desde fuera.');
+                        await j.murmullo('Pero... esto es un segundo piso.');
+                    }
                 }
             },
             {

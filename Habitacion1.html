@@ -99,19 +99,13 @@
                         await j.decir('Y están tibias.');
                         return;
                     }
+                    if (lugarLlave(j) !== 'cama') {
+                        await j.accion('(Levanto la almohada. Debajo no hay nada.)');
+                        await j.murmullo('Qué raro... Habría jurado que aquí había algo.');
+                        return;
+                    }
                     await j.accion('(Levanto la almohada. Debajo hay algo metálico.)');
-                    j.marcar('llave_cocina_tomada');
-                    j.dar('llave_cocina');
-                    await j.decir('Una llave antigua, pesada. La etiqueta está medio borrada: «Coc...». La cocina.');
-                    j.objetivo('Prueba la llave antigua en la cocina (pasillo central, abajo).');
-                    // TEMBLOR: la pantalla tiembla, sonido grave, ritmo cardíaco a Amarillo
-                    j.corazon(108, 5000);
-                    await j.efecto('temblor');
-                    j.marcar('temblor');
-                    await j.decir('¿Qué fue eso? Ha temblado la casa entera.');
-                    await j.decir('No ha sido un terremoto. Ha sido como... como si algo se hubiera despertado.');
-                    await j.murmullo('Respira. Las casas viejas crujen. Solo eso.');
-                    // El ritmo cardíaco vuelve solo, poco a poco, a Verde
+                    await tomarLlave(j);
                 }
             },
             {
